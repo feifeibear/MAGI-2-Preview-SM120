@@ -1,0 +1,291 @@
+{
+  "mode": "fusedfull",
+  "completed": true,
+  "returncode": 0,
+  "cold_start_wall_s": 1057.537,
+  "requested_steps": 100,
+  "cards": 8,
+  "torch_fp32_matmul_precision": "highest",
+  "branches": [
+    {
+      "video": 57344,
+      "audio": 250,
+      "text": 2014
+    },
+    {
+      "video": 57344,
+      "audio": 250,
+      "text": 429
+    }
+  ],
+  "pad_tokens": 17,
+  "started_utc": "2026-12-05T05:49:37Z",
+  "ended_utc": "2026-12-05T06:07:15Z",
+  "step_seconds": [
+    6.975754,
+    2.447861,
+    2.42759,
+    2.421282,
+    2.440256,
+    2.427649,
+    2.425177,
+    2.423733,
+    2.423575,
+    2.431259,
+    2.418748,
+    2.422121,
+    2.423577,
+    2.420029,
+    2.428514,
+    2.427954,
+    2.430842,
+    2.427899,
+    2.435016,
+    2.430521,
+    2.4219,
+    2.424738,
+    2.42351,
+    2.421589,
+    2.423639,
+    2.423489,
+    2.430952,
+    2.427664,
+    2.42403,
+    2.425561,
+    2.425751,
+    2.429077,
+    2.430743,
+    2.423487,
+    2.433955,
+    2.425246,
+    2.425721,
+    2.423911,
+    2.422184,
+    2.426232,
+    2.419972,
+    2.42628,
+    2.4252,
+    2.426232,
+    2.419652,
+    2.427095,
+    2.424975,
+    2.433249,
+    2.421966,
+    2.430641,
+    2.428458,
+    2.4256,
+    2.430807,
+    2.423424,
+    2.430722,
+    2.424928,
+    2.424644,
+    2.43035,
+    2.428874,
+    2.426481,
+    2.428327,
+    2.426817,
+    2.425369,
+    2.426641,
+    2.426685,
+    2.423713,
+    2.424354,
+    2.431543,
+    2.424998,
+    2.430477,
+    2.423256,
+    2.422089,
+    2.430398,
+    2.42644,
+    2.434324,
+    2.429439,
+    2.423627,
+    2.41932,
+    2.415403,
+    2.422865,
+    2.425318,
+    2.429263,
+    2.428732,
+    2.424125,
+    2.434281,
+    2.43026,
+    2.429023,
+    2.429027,
+    2.424077,
+    2.423541,
+    2.432749,
+    2.4281,
+    2.436299,
+    2.426529,
+    2.424207,
+    2.430513,
+    2.435958,
+    2.43127,
+    2.420024,
+    2.418416
+  ],
+  "summaries": {
+    "all": {
+      "sample": 1,
+      "expected_steps": 100,
+      "observed_steps": 100,
+      "complete_for_requested_steps": true,
+      "warmup_steps_excluded": 0,
+      "timed_steps": 100,
+      "cards": 8,
+      "preview_forward_seconds": 247.23008516361006,
+      "flops_by_term": {
+        "attn_qkv_out_gate_bf16": 9016881433804800,
+        "dense_swiglu_bf16": 7104674503065600,
+        "moe_split_merge_bf16": 7992758815948800,
+        "moe_two_shared_swiglu_bf16": 19981897039872000,
+        "moe_router_fp32_operands": 666063234662400,
+        "mhc_phi_fp32_operands": 555052695552000,
+        "adapters_fp32_operands": 57955634380800,
+        "attn_qk_int8": 170060567175168000,
+        "attn_av_fp8": 170060567175168000,
+        "moe_routed_gate_up_down_fp8": 59945691119616000,
+        "attn_qkv_fp8": 26575872668467200,
+        "moe_split_fp8": 7992758815948800
+      },
+      "useful_matrix_flops": 480010740311654400,
+      "useful_tflops_per_gpu": 242.69434077672855,
+      "bf16_matrix_share": 0.09186505236124727,
+      "dual_bf16_useful_matrix_share": 0.0,
+      "fp8_matrix_share": 0.5511853539098326,
+      "int8_matrix_share": 0.35428492092646413,
+      "reference_dense_bf16_tflops_per_gpu": 467.8,
+      "bf16_reference_mfu_percent": 51.87993603606853,
+      "bf16_only_contribution_percent": 4.765953040451595,
+      "assumed_peaks_tops_or_tflops_per_gpu": {
+        "BF16": 467.8,
+        "FP8": 935.6,
+        "INT8": 935.6,
+        "FP32": 120,
+        "TF32": 234
+      },
+      "weighted_mfu_percent_fp32_operands_at_tf32_peak": 28.530190963625877,
+      "weighted_mfu_percent_fp32_operands_at_fp32_peak": 28.792740518633927
+    },
+    "after_warmup": {
+      "sample": 1,
+      "expected_steps": 100,
+      "observed_steps": 100,
+      "complete_for_requested_steps": true,
+      "warmup_steps_excluded": 1,
+      "timed_steps": 99,
+      "cards": 8,
+      "preview_forward_seconds": 240.2543311927002,
+      "flops_by_term": {
+        "attn_qkv_out_gate_bf16": 8926712619466752,
+        "dense_swiglu_bf16": 7033627758034944,
+        "moe_split_merge_bf16": 7912831227789312,
+        "moe_two_shared_swiglu_bf16": 19782078069473280,
+        "moe_router_fp32_operands": 659402602315776,
+        "mhc_phi_fp32_operands": 549502168596480,
+        "adapters_fp32_operands": 57376078036992,
+        "attn_qk_int8": 168359961503416320,
+        "attn_av_fp8": 168359961503416320,
+        "moe_routed_gate_up_down_fp8": 59346234208419840,
+        "attn_qkv_fp8": 26310113941782528,
+        "moe_split_fp8": 7912831227789312
+      },
+      "useful_matrix_flops": 475210632908537856,
+      "useful_tflops_per_gpu": 247.2435307146382,
+      "bf16_matrix_share": 0.09186505236124727,
+      "dual_bf16_useful_matrix_share": 0.0,
+      "fp8_matrix_share": 0.5511853539098326,
+      "int8_matrix_share": 0.35428492092646413,
+      "reference_dense_bf16_tflops_per_gpu": 467.8,
+      "bf16_reference_mfu_percent": 52.852400751312146,
+      "bf16_only_contribution_percent": 4.855288562436915,
+      "assumed_peaks_tops_or_tflops_per_gpu": {
+        "BF16": 467.8,
+        "FP8": 935.6,
+        "INT8": 935.6,
+        "FP32": 120,
+        "TF32": 234
+      },
+      "weighted_mfu_percent_fp32_operands_at_tf32_peak": 29.064975817870874,
+      "weighted_mfu_percent_fp32_operands_at_fp32_peak": 29.332446739359998
+    }
+  },
+  "runtime_switches": {
+    "MAGI2_SM120_REFINER_ATTN": "triton-ranges",
+    "MAGI2_SM120_MOE": "fp8",
+    "MAGI2_SM120_PREVIEW_ATTN": "sage-int8-fp8",
+    "MAGI2_SM120_EXCHANGE": "fp8",
+    "MAGI2_SM120_EP": "active",
+    "MAGI2_SM120_POINTWISE": "1",
+    "MAGI2_SM120_DENSE": "fp8"
+  },
+  "cold_submission_to_request_start_s": 93.624,
+  "stage_start_offsets_from_request_s": {
+    "request_after_model_initialization": [
+      0.0
+    ],
+    "preview_sampler_rank0": [
+      90.145
+    ],
+    "refiner_stage_rank0": [
+      341.106
+    ],
+    "vae_decode_rank0": [
+      430.822
+    ],
+    "refiner_forward_rank0": [
+      342.02,
+      352.125,
+      360.467,
+      369.27,
+      377.611,
+      386.404,
+      394.75,
+      403.593,
+      411.936,
+      420.733
+    ],
+    "decode_video_host_rank0": [],
+    "decode_audio_host_rank0": [],
+    "encode_video_host_rank0": [],
+    "mux_audio_host_rank0": []
+  },
+  "stage_seconds": {
+    "request_after_model_initialization": [
+      957.6295087020844
+    ],
+    "preview_sampler_rank0": [
+      249.74750491487794
+    ],
+    "refiner_stage_rank0": [
+      89.71520549384877
+    ],
+    "vae_decode_rank0": [
+      523.4234260611702
+    ],
+    "refiner_forward_rank0": [
+      10.104771694168448,
+      8.339496416039765,
+      8.802731114905328,
+      8.337732707848772,
+      8.79264968703501,
+      8.341492040082812,
+      8.842973326798528,
+      8.337843966903165,
+      8.797018385026604,
+      8.33553765504621
+    ],
+    "decode_video_host_rank0": [
+      523.2661977959797
+    ],
+    "decode_audio_host_rank0": [
+      0.06183275603689253
+    ],
+    "encode_video_host_rank0": [
+      3.133633785881102
+    ],
+    "mux_audio_host_rank0": [
+      0.24687576200813055
+    ]
+  },
+  "run_subdirectory": "model-fusedfull-comp/run-1796449777"
+}

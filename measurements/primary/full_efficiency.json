@@ -1,0 +1,52 @@
+{
+  "refiner_forward_rank0": {
+    "seconds": 87.22206702968106,
+    "useful_petaflops": 92.452244041728,
+    "useful_tflops_per_gpu": 132.49548994617834,
+    "bf16_equivalent_percent": 28.323106016711915,
+    "weighted_mfu_percent": [
+      28.324501136988598,
+      28.327152999273288
+    ]
+  },
+  "two_dit_forwards": {
+    "seconds": 519.0973697940353,
+    "useful_petaflops": 572.4629843533824,
+    "useful_tflops_per_gpu": 137.85057911691047,
+    "bf16_equivalent_percent": 29.46784504423054,
+    "weighted_mfu_percent": [
+      29.53386409496525,
+      29.659353942428933
+    ]
+  },
+  "two_dit_sampler_stage_wall": {
+    "seconds": 523.9288588990457,
+    "useful_petaflops": 572.4629843533824,
+    "useful_tflops_per_gpu": 136.57936918103812,
+    "bf16_equivalent_percent": 29.196102860418577,
+    "weighted_mfu_percent": [
+      29.261513106505614,
+      29.385845730387295
+    ]
+  },
+  "two_dit_useful_flops_over_request_wall": {
+    "seconds": 1158.2498591071926,
+    "useful_petaflops": 572.4629843533824,
+    "useful_tflops_per_gpu": 61.78103323865834,
+    "bf16_equivalent_percent": 13.206719375514822,
+    "weighted_mfu_percent": [
+      13.2363073917129,
+      13.292548667498131
+    ]
+  },
+  "two_dit_useful_flops_over_cold_wall": {
+    "seconds": 1297.997,
+    "useful_petaflops": 572.4629843533824,
+    "useful_tflops_per_gpu": 55.12945950119515,
+    "bf16_equivalent_percent": 11.78483529311568,
+    "weighted_mfu_percent": [
+      11.811237754440848,
+      11.861423887193276
+    ]
+  }
+}

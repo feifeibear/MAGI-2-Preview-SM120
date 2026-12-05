@@ -1,0 +1,86 @@
+diff --git a/sageattention3_blackwell/sageattn3/api.py b/sageattention3_blackwell/sageattn3/api.py
+index 5fa2510..23907db 100644
+--- a/sageattention3_blackwell/sageattn3/api.py
++++ b/sageattention3_blackwell/sageattn3/api.py
+@@ -81,7 +81,7 @@ def preprocess_qkv(q: torch.Tensor, k: torch.Tensor, v: torch.Tensor, per_block_
+             return x.contiguous()
+         return F.pad(x, (0, 0, 0, pad_len), value=0).contiguous()
+     
+-    k -= k.mean(dim=-2, keepdim=True)  
++    k = k - k.mean(dim=-2, keepdim=True)
+     q, k, v = map(lambda x: pad_128(x), [q, k, v])
+     if per_block_mean:
+         q, qm = triton_group_mean(q)
+@@ -135,11 +135,16 @@ def sageattn3_blackwell(q, k, v, attn_mask = None, is_causal = False, per_block_
+     QL = q.size(2)
+     KL = k.size(2)
+     is_bf16 = q.dtype == torch.bfloat16
++    return_lse = bool(kwargs.get("return_lse", False))
++    if return_lse:
++        # Centering K subtracts q dot mean(K) from each score in that row.
++        key_mean = k.mean(dim=-2, keepdim=True)
++        lse_shift = (q.float() @ key_mean.float().transpose(-1, -2)).squeeze(-1) * (q.shape[-1] ** -0.5)
+     q, k, v, delta_s = preprocess_qkv(q, k, v, per_block_mean)
+     qlist_from_cuda = scale_and_quant_fp4(q)
+     klist_from_cuda = scale_and_quant_fp4_permute(k)
+     vlist_from_cuda = scale_and_quant_fp4_transpose(v)
+-    o_fp4 = blockscaled_fp4_attn(
++    o_fp4, lse = blockscaled_fp4_attn(
+     qlist_from_cuda,
+     klist_from_cuda, 
+     vlist_from_cuda,
+@@ -148,5 +153,8 @@ def sageattn3_blackwell(q, k, v, attn_mask = None, is_causal = False, per_block_
+     is_causal,
+     per_block_mean,
+     is_bf16
+-    )[0][:, :, :QL, :].contiguous()
++    )
++    o_fp4 = o_fp4[:, :, :QL, :].contiguous()
++    if return_lse:
++        return o_fp4, lse[:, :, :QL] + lse_shift
+     return o_fp4
+\ No newline at end of file
+diff --git a/sageattention3_blackwell/sageattn3/blackwell/kernel_ws.h b/sageattention3_blackwell/sageattn3/blackwell/kernel_ws.h
+index 5adc82a..19cbf54 100644
+--- a/sageattention3_blackwell/sageattn3/blackwell/kernel_ws.h
++++ b/sageattention3_blackwell/sageattn3/blackwell/kernel_ws.h
+@@ -191,6 +191,25 @@ __global__ void __launch_bounds__(Ktraits::kNWarps * cutlass::NumThreadsPerWarp,
+ 
+             collective_mainloop.mma(mainloop_params, pipeline_q, pipeline_k, pipeline_v, smem_pipe_read_q, smem_pipe_read_k, smem_pipe_read_v,
+                                     tOrO, softmax_fused, n_block_max, threadIdx.x - NumCopyThreads, work_idx, m_block, shared_storage);
++            // Store log(sum exp(scaled QK)) in natural-log units for the
++            // learnable zero-value attention sink. Sage3 scales the online
++            // unnormalized probabilities by 448 * 6 before E2M1 packing.
++            Tensor identity = cute::make_identity_tensor(select<0, 2>(TileShape_MNK{}));
++            auto tile_thread = tiled_mma_pv.get_thread_slice(threadIdx.x - NumCopyThreads);
++            Tensor coordinates = tile_thread.partition_C(identity);
++            Tensor row_coordinates = make_tensor(
++                coordinates.data(), flash::convert_to_reduction_layout(coordinates.layout()));
++            CUTLASS_PRAGMA_UNROLL
++            for (int mi = 0; mi < size(softmax_fused.row_sum); ++mi) {
++                auto coordinate = row_coordinates(mi, 0);
++                int row = m_block * kBlockM + get<0>(coordinate);
++                if (get<1>(coordinate) == 0 && row < params.seqlen_q) {
++                    float sum = softmax_fused.row_sum(mi);
++                    float lse = softmax_fused.row_max(mi) * params.scale_softmax
++                                + logf(sum * (1.0f / (448.0f * 6.0f)));
++                    epilogue_params.ptr_LSE[(bidb * params.h + bidh) * params.seqlen_q + row] = lse;
++                }
++            }
+             barrier_o.wait();
+             collective_epilogue.mma_store(shared_storage, tiled_mma_pv, tOrO, threadIdx.x - NumCopyThreads); 
+             barrier_o.arrive();
+diff --git a/sageattention3_blackwell/setup.py b/sageattention3_blackwell/setup.py
+index fe7f48c..4aa474d 100644
+--- a/sageattention3_blackwell/setup.py
++++ b/sageattention3_blackwell/setup.py
+@@ -59,7 +59,8 @@ if not SKIP_CUDA_BUILD:
+     _, bare_metal_version = get_cuda_bare_metal_version(CUDA_HOME)
+     if bare_metal_version < Version("12.8"):
+         raise RuntimeError("Sage3 is only supported on CUDA 12.8 and above")
+-    cc_major, cc_minor = torch.cuda.get_device_capability()
++    cc_major, cc_minor = ((12, 0) if os.environ.get("TORCH_CUDA_ARCH_LIST") == "12.0"
++                          else torch.cuda.get_device_capability())
+     if (cc_major, cc_minor) == (10, 0):  # sm_100
+         cc_flag.append("-gencode")
+         cc_flag.append("arch=compute_100a,code=sm_100a")

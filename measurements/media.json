@@ -1,0 +1,77 @@
+{
+  "bf16_vs_fused_dit": {
+    "video": {
+      "codec_type": "video",
+      "width": 1920,
+      "height": 1088,
+      "r_frame_rate": "25/1",
+      "duration": "9.960000",
+      "nb_frames": "249"
+    },
+    "audio": {
+      "codec_type": "audio",
+      "sample_rate": "44100",
+      "channels": 2,
+      "r_frame_rate": "0/0",
+      "duration": "10.000000",
+      "nb_frames": "432"
+    },
+    "video_metrics": {
+      "ssim": 0.843785,
+      "psnr": 21.022552
+    },
+    "pcm_relative_l2": 0.7873506223985428,
+    "pcm_cosine": 0.7004901786085398,
+    "audio_frames": 441000
+  },
+  "bf16_vs_final": {
+    "video": {
+      "codec_type": "video",
+      "width": 1920,
+      "height": 1088,
+      "r_frame_rate": "25/1",
+      "duration": "9.960000",
+      "nb_frames": "249"
+    },
+    "audio": {
+      "codec_type": "audio",
+      "sample_rate": "44100",
+      "channels": 2,
+      "r_frame_rate": "0/0",
+      "duration": "10.000000",
+      "nb_frames": "432"
+    },
+    "video_metrics": {
+      "ssim": 0.838222,
+      "psnr": 20.986829
+    },
+    "pcm_relative_l2": 0.878119306286796,
+    "pcm_cosine": 0.6284813444753105,
+    "audio_frames": 441000
+  },
+  "bf16_vs_best_mfu": {
+    "video": {
+      "codec_type": "video",
+      "width": 1920,
+      "height": 1088,
+      "r_frame_rate": "25/1",
+      "duration": "9.960000",
+      "nb_frames": "249"
+    },
+    "audio": {
+      "codec_type": "audio",
+      "sample_rate": "44100",
+      "channels": 2,
+      "r_frame_rate": "0/0",
+      "duration": "10.000000",
+      "nb_frames": "432"
+    },
+    "video_metrics": {
+      "ssim": 0.828299,
+      "psnr": 20.496825
+    },
+    "pcm_relative_l2": 0.7226052394479772,
+    "pcm_cosine": 0.7769080382725333,
+    "audio_frames": 441000
+  }
+}

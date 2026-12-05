@@ -1,0 +1,16 @@
+{
+  "replay_start": "2026-12-05T06:07:42.823980+00:00",
+  "same_latent_decode": {
+    "decoder_seconds": 22.32321586087346,
+    "finite": true,
+    "frames": 249,
+    "seed": 42,
+    "input_dtype": "bfloat16",
+    "preserved_original_audio_stream": true
+  },
+  "replay_end": "0 2026-12-05T06:08:17.861457+00:00",
+  "same_latent_encoded_video": {
+    "ssim": 0.994167,
+    "psnr": 50.561469
+  }
+}

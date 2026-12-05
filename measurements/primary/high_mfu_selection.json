@@ -1,0 +1,46 @@
+{
+  "selected_variant": "expert",
+  "reported_metric": "lower endpoint of useful precision-weighted MFU",
+  "rows": [
+    {
+      "mode": "highexpertdiag",
+      "variant": "expert",
+      "mean_step_seconds": 2.9053543250774965,
+      "strict_weighted_mfu_percent": [
+        41.5079513494455,
+        41.731366952437654
+      ],
+      "bf16_equivalent_percent": 44.147045659010075
+    },
+    {
+      "mode": "highdensediag",
+      "variant": "dense",
+      "mean_step_seconds": 2.867343857535161,
+      "strict_weighted_mfu_percent": [
+        40.44746660797666,
+        40.67384388279749
+      ],
+      "bf16_equivalent_percent": 44.73227363635992
+    },
+    {
+      "mode": "bfcommdiag",
+      "variant": "bfcomm",
+      "mean_step_seconds": 3.1806777961319312,
+      "strict_weighted_mfu_percent": [
+        40.43298459981711,
+        40.637061067176504
+      ],
+      "bf16_equivalent_percent": 40.32562185354986
+    },
+    {
+      "mode": "exactdiag",
+      "variant": "exact",
+      "mean_step_seconds": 3.4888197145191953,
+      "strict_weighted_mfu_percent": [
+        36.86183491017848,
+        37.047886796362725
+      ],
+      "bf16_equivalent_percent": 36.76395472973728
+    }
+  ]
+}

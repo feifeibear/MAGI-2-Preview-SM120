@@ -1,0 +1,16 @@
+{
+  "video": {
+    "elements": 2752512,
+    "different": 0,
+    "bitwise_equal": true,
+    "relative_l2": 0.0,
+    "finite": true
+  },
+  "audio": {
+    "elements": 16000,
+    "different": 0,
+    "bitwise_equal": true,
+    "relative_l2": 0.0,
+    "finite": true
+  }
+}
