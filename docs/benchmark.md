@@ -107,4 +107,4 @@ python bench/preview_mfu.py summarize /out/preview.jsonl --skip-first 1 \
 
 ## 目标八卡的并行消融
 
-`python bench/transport_ablation.py --output results/transport --high-mfu` 使用已挂载 checkpoint，依次运行固定累加的五档预览消融，另起进程测量 FA2、FP8 专家和新并行的高 MFU 配置。每次使用独立输出目录。输入和 40 层网络与首页的三步诊断一致。将同一高 MFU 配置用于公开提示词、完整采样和成片，可运行 `bash scripts/run_sm120.sh mfu-parallel`。[原始并行数据](../measurements/primary/transport_ablation.json) · [三步 MFU](../measurements/primary/high_mfu_parallel.json)
+`python bench/transport_ablation.py --output results/transport --high-mfu` 使用已挂载 checkpoint，依次运行固定累加的五档预览消融，另起进程测量 FA2、FP8 专家和新并行的高 MFU 配置。每次使用独立输出目录。输入和 40 层网络与首页的三步诊断一致。将同一高 MFU 配置用于公开提示词、完整采样和成片，可运行 `bash scripts/run_sm120.sh usp-ep4-bf16`。[原始并行数据](../measurements/primary/transport_ablation.json) · [三步 MFU](../measurements/primary/high_mfu_parallel.json)

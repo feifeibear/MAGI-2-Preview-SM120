@@ -6,7 +6,7 @@
 
 在固定公开提示词（`assets/sample_000.txt`）、seed 42、**10 秒 1080p 有声视频**（1920×1088、249 帧、25 fps、44.1 kHz 音频，Preview 100 步 + Refiner 5 步）上：
 - 相比同机兼容 BF16 基线（**1,158.25 s**），工程推荐配置 **`balanced`（FP8 MoE + Sage2 + 全套并行与系统优化）** 将模型就绪至写完 MP4 的耗时压至 **329.87 s**，整体加速 **3.51×**（Preview 热步从 **4.283 → 1.986 s/步**）。
-- 若要求 Attention 与 Dense 投影保持全 BF16，保守配置 **`mfu-parallel`（FA2 BF16 + FP8 MoE）** 耗时 **397.19 s**（加速 **2.92×**），音频 PCM 余弦全库最高（**0.8032**），热预览按精度加权 MFU 达 **46.57%–46.82%**（目标 80%）。
+- 若要求 Attention 与 Dense 投影保持全 BF16，保守配置 **`usp-ep4-bf16`（FA2 BF16 + FP8 MoE）** 耗时 **397.19 s**（加速 **2.92×**），音频 PCM 余弦全库最高（**0.8032**），热预览按精度加权 MFU 达 **46.57%–46.82%**（目标 80%）。
 
 ---
 
@@ -15,7 +15,7 @@
 | 精度档位 | 推荐配置 | 完整请求（就绪→MP4） | 相对 BF16 | Preview 热步 | 成片质量 vs BF16 | 适用场景 |
 |---|---|---:|---:|---:|---|---|
 | **工程近似无损（最快）** | **`balanced`**（FP8 MoE + Sage2 + FP8 投影/通信 + U4×R2 CFG + 双 EP4 + 重叠 + 分块 VAE + GPU Qwen） | **329.87 s** | **3.51×** | **1.986 s/步** | 视频 SSIM **0.8400** / PSNR 20.99 dB<br>音频余弦 **0.7909** | **默认首选**，延迟最低且音画指标均处第一梯队 |
-| **保守高保真（Attn/投影全 BF16）** | **`mfu-parallel`**（BF16 FA2 + BF16 投影 + FP32 mHC + 仅 FP8 专家/通信 + 固定累加 + 新并行） | **397.19 s** | **2.92×** | **2.590 s/步** | 视频 SSIM **0.8335** / PSNR 19.99 dB<br>音频余弦 **0.8032**（最高） | 不接受 Attention/投影量化、追求最高 MFU（46.6%–46.8%） |
+| **保守高保真（Attn/投影全 BF16）** | **`usp-ep4-bf16`**（BF16 FA2 + BF16 投影 + FP32 mHC + 仅 FP8 专家/通信 + 固定累加 + 新并行） | **397.19 s** | **2.92×** | **2.590 s/步** | 视频 SSIM **0.8335** / PSNR 19.99 dB<br>音频余弦 **0.8032**（最高） | 不接受 Attention/投影量化、追求最高 MFU（46.6%–46.8%） |
 | **严格逐位无损（纯 BF16 DiT）** | BF16 传输 + 调优 BF16 MoE + 固定累加 + `exact-tree` + 共享重叠（原机实测 CP8/EP8） | *未测完整 100+5 步* | *Preview 热步 1.23×* | **3.489 s/步**<br>（vs 基线 4.299） | **3 步后 275 万视频 + 1.6 万音频 latent 逐位完全一致** | 严格数学复现与数值核验基准（Refiner 调度与 U4×R2/双 EP4 在 BF16 下亦逐位一致） |
 
 ---
@@ -28,16 +28,16 @@
 
 ![不同方案成片关键帧与 BF16 基线对比](assets/output-comparison.jpg)
 
-- **同步 2×2 对比视频（含音轨）**：[下载 / 查看 `magi2-sm120-2x2-comparison.mp4`](https://github.com/feifeibear/MAGI-2-Preview-SM120/releases/download/samples/magi2-sm120-2x2-comparison.mp4)（`baseline` / `mfu-parallel` / `balanced` / `mixed4` 四屏同步对比）
+- **同步 2×2 对比视频（含音轨）**：[下载 / 查看 `magi2-sm120-2x2-comparison.mp4`](https://github.com/feifeibear/MAGI-2-Preview-SM120/releases/download/samples/magi2-sm120-2x2-comparison.mp4)（`baseline` / `usp-ep4-bf16` / `balanced` / `mixed4` 四屏同步对比）
 - **原始 1080p 完整成片（含 44.1 kHz 音轨）**：
   [baseline (BF16)](https://github.com/feifeibear/MAGI-2-Preview-SM120/releases/download/samples/magi2-bf16.mp4) ·
-  [mfu-parallel (FA2+FP8)](https://github.com/feifeibear/MAGI-2-Preview-SM120/releases/download/samples/magi2-highparallel.mp4) ·
+  [usp-ep4-bf16 (FA2+FP8)](https://github.com/feifeibear/MAGI-2-Preview-SM120/releases/download/samples/magi2-highparallel.mp4) ·
   [balanced (Sage2+FP8)](https://github.com/feifeibear/MAGI-2-Preview-SM120/releases/download/samples/magi2-balanced.mp4) ·
   [balanced + W8A8](https://github.com/feifeibear/MAGI-2-Preview-SM120/releases/download/samples/magi2-balanced8.mp4) ·
   [mixed4 (NVFP4)](https://github.com/feifeibear/MAGI-2-Preview-SM120/releases/download/samples/magi2-mixed4.mp4) ·
   [strict4 (NVFP4+INT8)](https://github.com/feifeibear/MAGI-2-Preview-SM120/releases/download/samples/magi2-strict4.mp4)
 
-> **关于指标解读**：100+5 步视频扩散采样对微小浮点舍入和默认 MoE 原子累加顺序极其敏感，即使是 87.25% 算力维持 BF16 的 `mfu-parallel`，同 seed 逐帧像素 SSIM 也约为 `0.83–0.84`（画面主体、构图、光影与细节质量保持高度一致，主要为轻微时序/姿态偏移）。单独用完全相同的 latent 复核分块 VAE 时，视频 **SSIM 达 0.9942、PSNR 50.56 dB**。相比之下，4-bit 路由专家（`mixed4`）的音频 PCM 余弦明显回落至 `0.6727`，而 FP8 方案（`balanced` `0.7909`、`mfu-parallel` `0.8032`）保持更佳。
+> **关于指标解读**：100+5 步视频扩散采样对微小浮点舍入和默认 MoE 原子累加顺序极其敏感，即使是 87.25% 算力维持 BF16 的 `usp-ep4-bf16`，同 seed 逐帧像素 SSIM 也约为 `0.83–0.84`（画面主体、构图、光影与细节质量保持高度一致，主要为轻微时序/姿态偏移）。单独用完全相同的 latent 复核分块 VAE 时，视频 **SSIM 达 0.9942、PSNR 50.56 dB**。相比之下，4-bit 路由专家（`mixed4`）的音频 PCM 余弦明显回落至 `0.6727`，而 FP8 方案（`balanced` `0.7909`、`usp-ep4-bf16` `0.8032`）保持更佳。
 
 ### 2. 完整请求各阶段耗时、MFU 与成片指标总表
 
@@ -55,7 +55,7 @@
 | `mixed4` · NVFP4 MoE / W8A8 | 341.85 s | 3.39× | 484.94 s | 8.09 s | 218.95 s | 2.118 | 85.62 s | 24.61 s | 30.79%–30.98% | 0.8391 / 20.62 dB | 0.6727 / 0.799 |
 | `mixed4` · QK/PV 均为 INT8 | 424.18 s | 2.73× | 563.90 s | 7.71 s | 301.93 s | 2.939 | 85.45 s | 24.42 s | 22.18%–22.32% | 0.8451 / 20.72 dB | 0.7719 / 0.709 |
 | `mfu` · BF16 attention (CP8/EP8) | 480.19 s | 2.41× | 549.76 s | 63.43 s | 298.21 s | 2.909 | 89.62 s | 24.47 s | 41.46%–41.69% | 0.8283 / 20.50 dB | 0.777 / 0.723 |
-| **`mfu-parallel` · FA2 / FP8 MoE** | **397.19 s** | **2.92×** | **532.45 s** | **15.57 s** | **266.24 s** | **2.590** | **85.67 s** | **24.60 s** | **46.57%–46.82%** | **0.8335 / 19.99 dB** | **0.8032 / 0.642** |
+| **`usp-ep4-bf16` · FA2 / FP8 MoE** | **397.19 s** | **2.92×** | **532.45 s** | **15.57 s** | **266.24 s** | **2.590** | **85.67 s** | **24.60 s** | **46.57%–46.82%** | **0.8335 / 19.99 dB** | **0.8032 / 0.642** |
 
 > *注：`balanced + W8A8 + 固定累加` 的 Preview 100 步实际比 `balanced` 略快（205.82 s vs 206.15 s），完整请求多出的 ~49 s 出现在“进入 Preview 前”阶段（57.71 s vs 8.08 s），该段未进一步分项，不能归因于专家或投影算子。
 
@@ -63,7 +63,7 @@
 
 官方仓库、模型卡和研究报告指定 Hopper 或介绍架构，均未给出该请求的官方耗时。上游 FA3 和默认 MoE tile 无法直接在 SM120 运行。同机 BF16 兼容基线保留上游权重、采样步数和 CP8/EP8，采用 FA2 + learned sink、适配共享内存的 BF16 MoE tile 以及各组共用的 BF16 稀疏精炼 attention。[SandAI GitHub](https://github.com/SandAI-org/MAGI-2-preview) · [Hugging Face](https://huggingface.co/sand-ai/MAGI-2-preview) · [SandAI Research](https://sand.ai/blog/magi-2-preview)
 
-加权 MFU 用每种精度的有效 FLOPs 除以对应的稠密峰值，再将各项相加并除以八卡实测卡秒；区间两端分别按 TF32、FP32 峰值核算少量 FP32 输入算子。[MFU 口径](docs/benchmark.md) · 对 `mfu-parallel`，计入 Preview 与 Refiner 全部前向后加权 MFU 为 **41.91%–42.10%**；以两模型有效矩阵 FLOPs 除以模型就绪至成片总时间为 **36.58%–36.75%**；同一工作量和精度构成下达到 80% 预览 MFU 需约 1.51 s/热步。[DiT FLOPs](measurements/primary/highparallel_efficiency.json) · [逐次测量](measurements/primary) · [完整请求各阶段耗时](docs/results.md)
+加权 MFU 用每种精度的有效 FLOPs 除以对应的稠密峰值，再将各项相加并除以八卡实测卡秒；区间两端分别按 TF32、FP32 峰值核算少量 FP32 输入算子。[MFU 口径](docs/benchmark.md) · 对 `usp-ep4-bf16`，计入 Preview 与 Refiner 全部前向后加权 MFU 为 **41.91%–42.10%**；以两模型有效矩阵 FLOPs 除以模型就绪至成片总时间为 **36.58%–36.75%**；同一工作量和精度构成下达到 80% 预览 MFU 需约 1.51 s/热步。[DiT FLOPs](measurements/primary/highparallel_efficiency.json) · [逐次测量](measurements/primary) · [完整请求各阶段耗时](docs/results.md)
 
 ---
 
@@ -74,7 +74,7 @@
 | 优化环节 | 耗时变化 | 节省时间 | 占总提速贡献 | 精度特性 |
 |---|---|---:|---:|---|
 | **① 分块 VAE 解码**（`MAGI2_SM120_VAE=chunked`） | 523.70 → 25.00 s | **498.70 s** | **60.2%** | **近似无损**（同 latent 重放 SSIM 0.9942 / PSNR 50.56 dB；单窗 Conv3d 相对 L2 0.196%）。规避单张量超 32-bit 索引导致的 cuDNN 严重退化。 |
-| **② Preview 100 步 DiT 全套优化**（算子 + 量化 + 通信 + 并行） | 434.34 → 206.15 s | **228.19 s** | **27.5%** | 随精度档位可选（`mfu-parallel` 保持 Attention/投影 BF16，省 168.10 s）。 |
+| **② Preview 100 步 DiT 全套优化**（算子 + 量化 + 通信 + 并行） | 434.34 → 206.15 s | **228.19 s** | **27.5%** | 随精度档位可选（`usp-ep4-bf16` 保持 Attention/投影 BF16，省 168.10 s）。 |
 | **③ 文本编码器 GPU 化 + 权重阶段调度**（`roundtrip` + `stage-weights`） | 104.11 → 8.08 s | **96.03 s** | **11.6%** | **无损**。同机可控对照（仅 CPU → GPU Qwen）单因素实测省 **49.25 s**（429.33 → 380.08 s）。 |
 | **④ Refiner 稀疏 Attention 长任务优先调度**（`longest-first`） | 89.59 → 85.70 s | **3.89 s** | **0.5%** | **严格逐位无损**（仅调整 tile 启动顺序，输出和 LSE 逐位一致）。 |
 
@@ -109,7 +109,7 @@
 ### 4. 关键精度对照与避坑结论（原机 8× RTX PRO 6000）
 
 - **FP8 vs NVFP4 路由专家**：在相同逐行 W8A8 投影、Sage2、并行布局与固定累加下，FP8 热预览为 **1.978 s/步**，NVFP4 为 **2.118 s/步**（**慢 7.1%**；100 步 205.82 vs 218.95 s）。原机第 2 层 routed MoE 实测：BF16 **17.280 ms** → FP8 **9.739 ms** / NVFP4 **14.850 ms**（NVFP4 比 BF16 快 1.16×、权重与尺度省 3.56×，但动态打包开销使其慢于 FP8，且成片音频余弦 0.7685 → 0.6727）。[原机 NVFP4](measurements/primary/nvfp4_experts.json) · [成片逐对比较](measurements/primary/paired_mixed_precision_media.json)
-- **Sage2 vs 双 INT8 vs BF16 FA2 Attention**：在 NVFP4 专家 + W8A8 投影下，把 Sage2 换为双 INT8 QK/PV 后，热预览从 **2.118 → 2.939 s/步**（完整请求 341.85 → 424.18 s），虽音频余弦从 0.6727 回升到 0.7719，但速度和音频均不如直接用 BF16 FA2 + FP8 专家的 `mfu-parallel`（2.590 s/步，音频 0.8032）。[INT8 QK/PV](measurements/primary/strict4_quality.json)
+- **Sage2 vs 双 INT8 vs BF16 FA2 Attention**：在 NVFP4 专家 + W8A8 投影下，把 Sage2 换为双 INT8 QK/PV 后，热预览从 **2.118 → 2.939 s/步**（完整请求 341.85 → 424.18 s），虽音频余弦从 0.6727 回升到 0.7719，但速度和音频均不如直接用 BF16 FA2 + FP8 专家的 `usp-ep4-bf16`（2.590 s/步，音频 0.8032）。[INT8 QK/PV](measurements/primary/strict4_quality.json)
 - **CPU vs GPU Qwen（单因素）**：其余算子与 CP8/EP8 不变，仅启用 `--text-encoder roundtrip`，完整请求从 **429.33 → 380.08 s**（省 **49.25 s**），冷启动从 496.32 → 490.20 s。
 
 ### 5. 独立对照机（8× RTX 6000D）单因素验证与显存卸载
@@ -160,7 +160,7 @@ TORCH_CUDA_ARCH_LIST=12.0 python -m pip install --no-build-isolation \
 ```bash
 export MAGI2_CKPT_ROOT=/weights
 bash scripts/run_sm120.sh balanced      # 推荐：最快（329.87 s，3.51×）
-bash scripts/run_sm120.sh mfu-parallel  # 保守：BF16 Attention + FP8 MoE（397.19 s，2.92×）
+bash scripts/run_sm120.sh usp-ep4-bf16  # 保守：BF16 Attention + FP8 MoE（397.19 s，2.92×）
 bash scripts/run_sm120.sh baseline      # BF16 兼容基线（1,158.25 s）
 bash scripts/run_sm120.sh latency
 bash scripts/run_sm120.sh mfu
@@ -177,7 +177,7 @@ python bench/summarize.py measurements/primary/highparallel_metrics.json
 ## 六、选择量化和并行方式
 
 - **`balanced`**：8 卡 Ulysses×Ring 二维序列并行（U=4、R=2，负载允许时对齐 CFG 分支），MoE 采用两组 EP4 副本；共享专家与路由专家重叠执行；QKV 排布、FP8 编解码融合；Refiner 长任务优先调度；GPU 文本编码使用阶段间 CPU 卸载。
-- **`mfu-parallel`**：沿用相同的八卡并行与共享专家重叠，预览 Attention 核心与投影保留 BF16，mHC 使用 FP32 输入，仅路由专家与通信采用 FP8，并开启固定累加顺序。
+- **`usp-ep4-bf16`**：沿用相同的八卡并行与共享专家重叠，预览 Attention 核心与投影保留 BF16，mHC 使用 FP32 输入，仅路由专家与通信采用 FP8，并开启固定累加顺序。
 - **`mixed4`**：在 `balanced` 并行配置上将 routed MoE 的 gate/up/down 改为原生 NVFP4 **W4A4**（每 16 元素共享 E4M3 块尺度 + 每专家 FP32 全局尺度，router/top-k 保留 FP32），Attention QKV 和输出投影为 INT8 W8A8，Sage2 为 INT8 QK / FP8 PV；也可通过 `--attention int8-qk-pv` 将 QK 和 PV 均设为 INT8。量化仅影响预览模型，精炼模型保持 BF16。使用 CUDA 12.8 和 CUTLASS v4.1.0 编译原生库：
 
 ```bash

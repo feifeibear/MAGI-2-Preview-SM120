@@ -21,7 +21,7 @@ MODES = {
     "mixed4": "mixed4 · NVFP4 / W8A8 proj.",
     "strict4": "NVFP4 + INT8 QK/PV",
     "highfull": "mfu · BF16 attention",
-    "highparallel": "mfu-parallel",
+    "highparallel": "usp-ep4-bf16 · FA2 / FP8",
 }
 STAGES = ("Pre", "Preview", "Refiner", "Media", "Other")
 COLORS = ("#94a6b8", "#365e7d", "#75a7a3", "#d6ae75", "#716d77")
