@@ -1,5 +1,7 @@
 # MAGI-2 Preview · RTX PRO 6000 Blackwell
 
+**简体中文** · [English](README.en.md)
+
 面向 **8× NVIDIA RTX PRO 6000 Blackwell Server Edition（SM120）** 的 MAGI-2 Preview 推理实现。在相同 CP8/EP8 配置下，10 秒有声视频的最低完整请求耗时为 **429.33 秒，比兼容 BF16 基线快 2.70×**。最高热态预览 MFU 为 **41.46%–41.69%**，80% 目标仍未达到。
 
 ## 八卡实测
