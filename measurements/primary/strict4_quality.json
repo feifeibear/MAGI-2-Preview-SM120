@@ -1,0 +1,55 @@
+{
+  "reference": "full",
+  "candidate": "strict4",
+  "video": {
+    "codec_type": "video",
+    "width": 1920,
+    "height": 1088,
+    "r_frame_rate": "25/1",
+    "duration": "9.960000",
+    "nb_frames": "249"
+  },
+  "audio": {
+    "codec_type": "audio",
+    "sample_rate": "44100",
+    "channels": 2,
+    "r_frame_rate": "0/0",
+    "duration": "10.000000",
+    "nb_frames": "432"
+  },
+  "video_metrics": {
+    "ssim": 0.845091,
+    "psnr": 20.717222
+  },
+  "pcm_relative_l2": 0.7086416179423224,
+  "pcm_cosine": 0.7718702063557054,
+  "audio_frames": 441000,
+  "vs_mixed4_sage2": {
+    "video": {
+      "codec_type": "video",
+      "width": 1920,
+      "height": 1088,
+      "r_frame_rate": "25/1",
+      "duration": "9.960000",
+      "nb_frames": "249"
+    },
+    "audio": {
+      "codec_type": "audio",
+      "sample_rate": "44100",
+      "channels": 2,
+      "r_frame_rate": "0/0",
+      "duration": "10.000000",
+      "nb_frames": "432"
+    },
+    "video_metrics": {
+      "ssim": 0.907149,
+      "psnr": 26.233045
+    },
+    "pcm_relative_l2": 0.8140011578619825,
+    "pcm_cosine": 0.7087746636407612,
+    "audio_frames": 441000
+  },
+  "container_sha256": "fee54fe8e75dd9edd3046526be369eea70ad9330407deb6447e378c13a6ac8ab",
+  "container_bytes": 41257333,
+  "measurement_scope": "Same prompt, seed 42, 100 preview and 5 refiner steps. Decoded YUV and PCM. The matched mixed4 comparison changes only the attention core."
+}

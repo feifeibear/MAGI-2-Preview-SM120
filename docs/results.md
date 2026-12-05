@@ -12,6 +12,7 @@
 | balanced，FP8 专家 | 329.87 | 490.53 | 8.08 | 206.15 | 85.70 | 25.00 | 0.8400 / 0.7909 |
 | balanced + INT8-row + 固定专家累加 | 378.91 | 550.38 | 57.71 | 205.82 | 85.49 | 24.72 | 0.8443 / 0.7685 |
 | mixed4，NVFP4 专家 + INT8-row | 341.85 | 484.94 | 8.09 | 218.95 | 85.62 | 24.61 | 0.8391 / 0.6727 |
+| mixed4 + QK/PV 均为 INT8 | 424.18 | 563.90 | 7.71 | 301.93 | 85.45 | 24.42 | 0.8451 / 0.7719 |
 | 旧 mfu，FA2 + FP8 专家 | 480.19 | 549.76 | 63.43 | 298.21 | 89.62 | 24.47 | 0.8283 / 0.777 |
 
 间隔可能含排队、加载、模型切换、保存中间结果和编码。跨配置视频和音频差异包含多步采样的误差传播。一份样例只支持对此样本逐帧比较。FP4 MFU 分母仅用于原生 W4A4 路由专家，采用 1,871.2 TFLOP/s/卡的无稀疏参考峰值（BF16 467.8 的四倍，按同一参考时钟折算）。[逐次测量和精度分项](../measurements/primary) · [NVIDIA RTX 架构白皮书](https://www.nvidia.com/content/dam/en-zz/Solutions/design-visualization/quadro-product-literature/pdf/NVIDIA-RTX-Blackwell-PRO-GPU-Architecture-v1_1.pdf) · [NVIDIA Server Edition 规格](https://www.nvidia.com/en-us/data-center/rtx-pro-6000-blackwell-server-edition/)

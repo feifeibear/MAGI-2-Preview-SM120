@@ -18,6 +18,7 @@
 | `balanced` · FP8 MoE | 329.87 s | 3.51× | 490.53 s | 1.986 | 35.45%–35.65% |
 | `balanced` · W8A8 投影 + 固定累加 | 378.91 s | 3.06× | 550.38 s | 1.978 | 34.99%–35.19% |
 | `mixed4` · NVFP4 MoE / W8A8 | 341.85 s | 3.39× | 484.94 s | 2.118 | 30.79%–30.98% |
+| `mixed4` · QK/PV 均为 INT8 | 424.18 s | 2.73× | 563.90 s | 2.939 | 22.18%–22.32% |
 | `mfu` · BF16 attention | 480.19 s | 2.41× | 549.76 s | 2.909 | 41.46%–41.69% |
 
 官方仓库、模型卡和研究报告指定 Hopper 或介绍架构，均未给出该请求的官方耗时。上游 FA3 和默认 MoE tile 无法直接在 SM120 运行。同机 BF16 兼容基线保留上游权重、采样步数和 CP8/EP8，并采用 FA2 + learned sink、适配共享内存的 BF16 MoE tile，以及各组共用的 BF16 稀疏精炼 attention。 [SandAI GitHub](https://github.com/SandAI-org/MAGI-2-preview) · [Hugging Face](https://huggingface.co/sand-ai/MAGI-2-preview) · [SandAI Research](https://sand.ai/blog/magi-2-preview)
@@ -25,6 +26,8 @@
 ![各阶段耗时，单位为秒](assets/latency-stages.svg)
 
 加权 MFU 用每种精度的有效 FLOPs 除以对应的稠密峰值，再将各项相加并除以八卡的实测卡秒。区间两端分别按 TF32、FP32 峰值核算少量 FP32 输入的算子。80% 目标沿用这一口径。 [MFU](docs/benchmark.md)
+
+对表中预览 MFU 最高的 `mfu` · BF16 attention，计入预览与精炼的全部前向后，加权 MFU 为 37.97%–38.14%。以这两个 DiT 的有效矩阵 FLOPs 为分子、模型就绪至成片为分母时为 30.26%–30.39%。 [DiT FLOPs](measurements/primary/highfull_efficiency.json)
 
 ### 成片质量
 
@@ -36,6 +39,7 @@
 | `balanced` · FP8 MoE | 0.8400 | 0.7909 |
 | `balanced` · W8A8 投影 + 固定累加 | 0.8443 | 0.7685 |
 | `mixed4` · NVFP4 MoE / W8A8 | 0.8391 | 0.6727 |
+| `mixed4` · QK/PV 均为 INT8 | 0.8451 | 0.7719 |
 
 [逐次测量](measurements/primary) · [完整请求各阶段耗时](docs/results.md)
 
@@ -68,6 +72,8 @@
 合计节省 369.9 ms/步。Sage2 的量化分块随 attention 布局变化。另一组保留相同并行、使用 FA2 和 BF16 投影的三步诊断为 2.5893 s/步，加权 MFU 46.57%–46.82%。[逐卡计时与误差](measurements/primary/transport_ablation.json) · [MFU 分项](measurements/primary/high_mfu_parallel.json)
 
 **只切换专家精度。** FP8 和 NVFP4 两组均使用逐行 W8A8 投影、Sage2、相同并行和固定累加。FP8 的热预览为 **1.978 s/步**，NVFP4 为 **2.118 s/步**，后者慢 7.1%。100 步预览共 205.82 / 218.95 s。这两次完整请求分别为 378.91 / 341.85 s，进入预览前分别耗时 57.71 / 8.09 s。这段差异没有进一步分项，整片差值不能全部归因于专家算子。[成片逐对比较](measurements/primary/paired_mixed_precision_media.json)
+
+**只换 attention 核心。** 在 NVFP4 专家与 W8A8 投影下，Sage2（INT8 QK / FP8 PV）为 341.85 s，双 INT8 核心为 424.18 s。热预览从 2.118 变为 2.939 s/步。对同一 BF16 成片，视频 SSIM 为 0.8391 → 0.8451，音频 PCM 余弦为 0.6727 → 0.7719。 [INT8 QK/PV](measurements/primary/strict4_quality.json)
 
 ### 量化和并行各自改变了什么
 

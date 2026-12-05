@@ -106,7 +106,7 @@ def main():
     start = svg.find("<!DOCTYPE")
     if start >= 0:
         svg = svg[:start] + svg[svg.index(">", start) + 2:]
-        OUTPUT.write_text(svg)
+    OUTPUT.write_text("\n".join(line.rstrip() for line in svg.splitlines()) + "\n")
 
 
 if __name__ == "__main__":
