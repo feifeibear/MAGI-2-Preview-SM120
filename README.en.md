@@ -16,10 +16,13 @@ One request per configuration with the same public prompt, seed 42, 100 preview 
 | `latency` · CPU Qwen | 429.33 s | 2.70× | 496.32 s | 2.351 | 29.95%–30.11% |
 | `latency --text-encoder roundtrip` | 380.08 s | 3.05× | 490.20 s | 2.352 | 29.94%–30.11% |
 | `balanced` · FP8 MoE | 329.87 s | 3.51× | 490.53 s | 1.986 | 35.45%–35.65% |
+| `balanced` · W8A8 projections + fixed reduction | 378.91 s | 3.06× | 550.38 s | 1.978 | 34.99%–35.19% |
 | `mixed4` · NVFP4 MoE / W8A8 | 341.85 s | 3.39× | 484.94 s | 2.118 | 30.79%–30.98% |
 | `mfu` · BF16 attention | 480.19 s | 2.41× | 549.76 s | 2.909 | 41.46%–41.69% |
 
 SandAI’s repository, model card and research report provide the Hopper requirements and architecture details without a time for this request. The original FA3 and default MoE tile cannot run on SM120. The same-machine BF16 control keeps the upstream weights, sampler and CP8/EP8 layout, using FA2 with learned sinks, a BF16 MoE tile that fits SM120 shared memory, and the BF16 sparse refiner used in all runs. [SandAI GitHub](https://github.com/SandAI-org/MAGI-2-preview) · [Hugging Face](https://huggingface.co/sand-ai/MAGI-2-preview) · [SandAI Research](https://sand.ai/blog/magi-2-preview)
+
+![Measured latency by pipeline stage, in seconds](assets/latency-stages.svg)
 
 For weighted MFU, divide useful FLOPs at each precision by its dense peak, sum the ideal GPU-seconds and divide by measured GPU-seconds across the eight GPUs. The range reflects the TF32 and FP32 peak assumptions for operations with FP32 inputs. The 80% target uses the same definition. [MFU](docs/benchmark.md)
 
@@ -31,6 +34,7 @@ Each row compares the full clip to the BF16 control for the same prompt and seed
 |---|---:|---:|
 | `latency --text-encoder roundtrip` | 0.8324 | 0.7195 |
 | `balanced` · FP8 MoE | 0.8400 | 0.7909 |
+| `balanced` · W8A8 projections + fixed reduction | 0.8443 | 0.7685 |
 | `mixed4` · NVFP4 MoE / W8A8 | 0.8391 | 0.6727 |
 
 [Raw runs](measurements/primary) · [Full-request stage timings](docs/results.md)
@@ -57,11 +61,13 @@ Each row adds one change. All five runs used the same checkpoint, synthetic text
 |---|---:|---:|---|
 | U8, one EP8 group | 2.3455 | — | Reference |
 | Fuse QKV layout, packing and unpacking | 2.2990 | 46.5 | Bit-identical |
-| U4×R2, CFG-aligned partition | 2.1938 | 105.3 | relative L2 23.52% / 47.99% |
+| U4×R2, CFG-aligned partition | 2.1938 | 105.3 | Relative L2 23.52% / 47.99% |
 | Two EP4 expert replicas | 2.0245 | 169.3 | Bit-identical |
 | Overlap shared experts with routing and expert compute | 1.9756 | 48.9 | Bit-identical |
 
 Together these changes saved 369.9 ms/step. The attention layout changes the quantization blocks used by Sage2. A separate three-step run kept this parallel layout and used FA2 with BF16 projections, reaching 2.5893 s/step and 46.57%–46.82% weighted MFU. [Per-rank times and error](measurements/primary/transport_ablation.json) · [MFU breakdown](measurements/primary/high_mfu_parallel.json)
+
+**Switching only expert precision.** FP8 and NVFP4 used the same row-wise W8A8 projections, Sage2, parallelism and fixed reduction order. Warm preview took **1.978 s/step** with FP8 and **2.118 s/step** with NVFP4 (7.1% slower). The 100-step preview took 205.82 / 218.95 s. Full requests took 378.91 / 341.85 s, including 57.71 / 8.09 s before preview. This interval lacks finer timing, which limits attribution of the full-request difference. [Paired clip metrics](measurements/primary/paired_mixed_precision_media.json)
 
 ### Isolating quantization and parallelism
 
@@ -129,7 +135,7 @@ python bench/summarize.py measurements/primary/highfull_metrics.json
 
 ## Select quantization and parallelism
 
-`balanced` uses eight GPUs, Ulysses 4 × 2 with CFG-aligned attention where sequence lengths permit, and two EP4 replicas. The shared experts run concurrently with the routed branch. QKV dispatch fuses the layout transform with FP8 packing and writes contiguous outputs while unpacking. The refiner schedules the longest key traversals first. The text encoder runs on GPU and returns to CPU between stages.
+`balanced` uses Ulysses×Ring two-dimensional sequence parallelism (USP) on eight GPUs, with U=4, R=2 and two EP4 expert replicas. It aligns attention with the CFG branches when sequence lengths permit. The shared experts run concurrently with the routed branch. QKV dispatch fuses the layout transform with FP8 packing and writes contiguous outputs while unpacking. The refiner schedules the longest key traversals first. The text encoder runs on GPU and returns to CPU between stages.
 
 `mfu-parallel` uses the same eight-GPU layout and shared-expert overlap with BF16 preview attention and projections, FP8 experts and FP32 mHC inputs. Run `bash scripts/run_sm120.sh mfu-parallel` to select it.
 

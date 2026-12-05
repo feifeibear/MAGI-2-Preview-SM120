@@ -16,10 +16,13 @@
 | `latency` · CPU Qwen | 429.33 s | 2.70× | 496.32 s | 2.351 | 29.95%–30.11% |
 | `latency --text-encoder roundtrip` | 380.08 s | 3.05× | 490.20 s | 2.352 | 29.94%–30.11% |
 | `balanced` · FP8 MoE | 329.87 s | 3.51× | 490.53 s | 1.986 | 35.45%–35.65% |
+| `balanced` · W8A8 投影 + 固定累加 | 378.91 s | 3.06× | 550.38 s | 1.978 | 34.99%–35.19% |
 | `mixed4` · NVFP4 MoE / W8A8 | 341.85 s | 3.39× | 484.94 s | 2.118 | 30.79%–30.98% |
 | `mfu` · BF16 attention | 480.19 s | 2.41× | 549.76 s | 2.909 | 41.46%–41.69% |
 
 官方仓库、模型卡和研究报告指定 Hopper 或介绍架构，均未给出该请求的官方耗时。上游 FA3 和默认 MoE tile 无法直接在 SM120 运行。同机 BF16 兼容基线保留上游权重、采样步数和 CP8/EP8，并采用 FA2 + learned sink、适配共享内存的 BF16 MoE tile，以及各组共用的 BF16 稀疏精炼 attention。 [SandAI GitHub](https://github.com/SandAI-org/MAGI-2-preview) · [Hugging Face](https://huggingface.co/sand-ai/MAGI-2-preview) · [SandAI Research](https://sand.ai/blog/magi-2-preview)
+
+![各阶段耗时，单位为秒](assets/latency-stages.svg)
 
 加权 MFU 用每种精度的有效 FLOPs 除以对应的稠密峰值，再将各项相加并除以八卡的实测卡秒。区间两端分别按 TF32、FP32 峰值核算少量 FP32 输入的算子。80% 目标沿用这一口径。 [MFU](docs/benchmark.md)
 
@@ -31,6 +34,7 @@
 |---|---:|---:|
 | `latency --text-encoder roundtrip` | 0.8324 | 0.7195 |
 | `balanced` · FP8 MoE | 0.8400 | 0.7909 |
+| `balanced` · W8A8 投影 + 固定累加 | 0.8443 | 0.7685 |
 | `mixed4` · NVFP4 MoE / W8A8 | 0.8391 | 0.6727 |
 
 [逐次测量](measurements/primary) · [完整请求各阶段耗时](docs/results.md)
@@ -57,11 +61,13 @@
 |---|---:|---:|---|
 | U8、单组 EP8 | 2.3455 | — | 参照 |
 | 融合 QKV 排布、编码与解包 | 2.2990 | 46.5 | 逐位相同 |
-| U4×R2，按 CFG 切分 | 2.1938 | 105.3 | relative L2 23.52% / 47.99% |
+| U4×R2，按 CFG 切分 | 2.1938 | 105.3 | 相对 L2 23.52% / 47.99% |
 | 两组 EP4 专家副本 | 2.0245 | 169.3 | 逐位相同 |
 | 共享专家与路由通信、计算重叠 | 1.9756 | 48.9 | 逐位相同 |
 
 合计节省 369.9 ms/步。Sage2 的量化分块随 attention 布局变化。另一组保留相同并行、使用 FA2 和 BF16 投影的三步诊断为 2.5893 s/步，加权 MFU 46.57%–46.82%。[逐卡计时与误差](measurements/primary/transport_ablation.json) · [MFU 分项](measurements/primary/high_mfu_parallel.json)
+
+**只切换专家精度。** FP8 和 NVFP4 两组均使用逐行 W8A8 投影、Sage2、相同并行和固定累加。FP8 的热预览为 **1.978 s/步**，NVFP4 为 **2.118 s/步**，后者慢 7.1%。100 步预览共 205.82 / 218.95 s。这两次完整请求分别为 378.91 / 341.85 s，进入预览前分别耗时 57.71 / 8.09 s。这段差异没有进一步分项，整片差值不能全部归因于专家算子。[成片逐对比较](measurements/primary/paired_mixed_precision_media.json)
 
 ### 量化和并行各自改变了什么
 
@@ -129,7 +135,7 @@ python bench/summarize.py measurements/primary/highfull_metrics.json
 
 ## 选择量化和并行方式
 
-`balanced` 使用 8 卡，attention 采用 Ulysses 4 × 2 并在负载允许时对齐 CFG 分支，MoE 采用两组 EP4 副本。共享专家与路由专家并行执行。QKV 的排布、FP8 编码及接收端解包分别融合，refiner 先调度遍历键最多的 query tile。GPU 文本编码使用阶段间 CPU 卸载。
+`balanced` 使用 8 卡，attention 使用 Ulysses×Ring 二维序列并行（USP），U=4、R=2，并在负载允许时对齐 CFG 分支，MoE 采用两组 EP4 副本。共享专家与路由专家并行执行。QKV 的排布、FP8 编码及接收端解包分别融合，refiner 先调度遍历键最多的 query tile。GPU 文本编码使用阶段间 CPU 卸载。
 
 `mfu-parallel` 使用相同的八卡并行和共享专家重叠，预览 attention 核心与投影采用 BF16，专家采用 FP8，mHC 使用 FP32 输入。运行 `bash scripts/run_sm120.sh mfu-parallel` 可复现这一精度配置。
 

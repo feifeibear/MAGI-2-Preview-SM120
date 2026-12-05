@@ -1,0 +1,72 @@
+{
+  "refiner_forward_rank0": {
+    "seconds": 82.58984312205575,
+    "useful_petaflops": 92.452244041728,
+    "useful_tflops_per_gpu": 139.9267763245068,
+    "bf16_equivalent_percent": 29.911666593524323,
+    "weighted_mfu_percent": [
+      29.913139962036563,
+      29.915940559558067
+    ],
+    "weighted_including_dual_bf16_extra_dot_percent": [
+      29.913139962036563,
+      29.915940559558067
+    ]
+  },
+  "two_dit_forwards": {
+    "seconds": 285.5113414975349,
+    "useful_petaflops": 572.4629843533824,
+    "useful_tflops_per_gpu": 250.63057974805753,
+    "bf16_equivalent_percent": 53.57643859513842,
+    "weighted_mfu_percent": [
+      32.89243730357279,
+      33.031802994214864
+    ],
+    "weighted_including_dual_bf16_extra_dot_percent": [
+      32.93918962245767,
+      33.07855531309974
+    ]
+  },
+  "two_dit_sampler_stage_wall": {
+    "seconds": 291.317012332147,
+    "useful_petaflops": 572.4629843533824,
+    "useful_tflops_per_gpu": 245.63575079709256,
+    "bf16_equivalent_percent": 52.508711157993275,
+    "weighted_mfu_percent": [
+      32.236922328996116,
+      32.37351059404595
+    ],
+    "weighted_including_dual_bf16_extra_dot_percent": [
+      32.28274291865575,
+      32.41933118370559
+    ]
+  },
+  "two_dit_useful_flops_over_request_wall": {
+    "seconds": 378.91182756703347,
+    "useful_petaflops": 572.4629843533824,
+    "useful_tflops_per_gpu": 188.85098811415028,
+    "bf16_equivalent_percent": 40.370027386522075,
+    "weighted_mfu_percent": [
+      24.78456257215996,
+      24.88957509063805
+    ],
+    "weighted_including_dual_bf16_extra_dot_percent": [
+      24.81979060230262,
+      24.92480312078071
+    ]
+  },
+  "two_dit_useful_flops_over_cold_wall": {
+    "seconds": 550.383,
+    "useful_petaflops": 572.4629843533824,
+    "useful_tflops_per_gpu": 130.01468621700306,
+    "bf16_equivalent_percent": 27.79279312035123,
+    "weighted_mfu_percent": [
+      17.062961428072136,
+      17.135257420669927
+    ],
+    "weighted_including_dual_bf16_extra_dot_percent": [
+      17.0872142071059,
+      17.159510199703693
+    ]
+  }
+}

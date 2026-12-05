@@ -24,5 +24,55 @@
     "pcm_relative_l2": 0.7511216546857932,
     "pcm_cosine": 0.7335202861205024,
     "audio_frames": 441000
+  },
+  "balanced8_to_mixed4": {
+    "video": {
+      "codec_type": "video",
+      "width": 1920,
+      "height": 1088,
+      "r_frame_rate": "25/1",
+      "duration": "9.960000",
+      "nb_frames": "249"
+    },
+    "audio": {
+      "codec_type": "audio",
+      "sample_rate": "44100",
+      "channels": 2,
+      "r_frame_rate": "0/0",
+      "duration": "10.000000",
+      "nb_frames": "432"
+    },
+    "video_metrics": {
+      "ssim": 0.856882,
+      "psnr": 23.554087
+    },
+    "pcm_relative_l2": 0.7837248016423817,
+    "pcm_cosine": 0.680842584549825,
+    "audio_frames": 441000
+  },
+  "balanced_to_balanced8": {
+    "video": {
+      "codec_type": "video",
+      "width": 1920,
+      "height": 1088,
+      "r_frame_rate": "25/1",
+      "duration": "9.960000",
+      "nb_frames": "249"
+    },
+    "audio": {
+      "codec_type": "audio",
+      "sample_rate": "44100",
+      "channels": 2,
+      "r_frame_rate": "0/0",
+      "duration": "10.000000",
+      "nb_frames": "432"
+    },
+    "video_metrics": {
+      "ssim": 0.893249,
+      "psnr": 24.375959
+    },
+    "pcm_relative_l2": 0.6717191052232181,
+    "pcm_cosine": 0.7987623171068351,
+    "audio_frames": 441000
   }
 }

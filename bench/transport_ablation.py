@@ -81,7 +81,9 @@ def differences(candidate, reference):
             raise ValueError(f"Different shape or dtype for {kind}")
         a, b = x.double().flatten(), y.double().flatten()
         delta = a - b
-        equal = torch.equal(x.view(torch.uint8), y.view(torch.uint8))
+        equal = torch.equal(
+            x.contiguous().view(torch.uint8), y.contiguous().view(torch.uint8)
+        )
         x_norm, y_norm = a.norm(), b.norm()
         norm_product = x_norm * y_norm
         if norm_product == 0:
