@@ -1,0 +1,29 @@
+{
+  "reference": "full",
+  "candidate": "highparallel",
+  "reference_mp4_sha256": "fc84b4af98846645e7c54cf651edda8999245b9c19e5de25029e53f67deee07d",
+  "candidate_mp4_sha256": "2e747049ee9135d273afcc3ecb2219342481be845f26364f2a3776cbecdc0ad6",
+  "video": {
+    "codec_type": "video",
+    "width": 1920,
+    "height": 1088,
+    "r_frame_rate": "25/1",
+    "duration": "9.960000",
+    "nb_frames": "249"
+  },
+  "audio": {
+    "codec_type": "audio",
+    "sample_rate": "44100",
+    "channels": 2,
+    "r_frame_rate": "0/0",
+    "duration": "10.000000",
+    "nb_frames": "432"
+  },
+  "video_metrics": {
+    "ssim": 0.833525,
+    "psnr": 19.987483
+  },
+  "pcm_relative_l2": 0.6423086410930963,
+  "pcm_cosine": 0.8031936060417632,
+  "audio_frames": 441000
+}

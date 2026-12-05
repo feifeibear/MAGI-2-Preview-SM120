@@ -2,7 +2,7 @@
 
 **简体中文** · [English](README.en.md)
 
-面向 **8× NVIDIA RTX PRO 6000 Blackwell Server Edition（SM120）**。10 秒有声视频，完整 100+5 步，模型就绪至写完 MP4 最快为 **329.87 秒**（`balanced` · FP8 MoE），相对同机兼容 BF16 的 1158.25 秒加速 **3.51×**。完整请求中，热态预览最高按精度加权 MFU 为 **41.46%–41.69%**，目标为 80%。
+面向 **8× NVIDIA RTX PRO 6000 Blackwell Server Edition（SM120）**。10 秒有声视频，完整 100+5 步，模型就绪至写完 MP4 最快为 **329.87 秒**（`balanced` · FP8 MoE），相对同机兼容 BF16 的 1158.25 秒加速 **3.51×**。完整请求中，热态预览最高按精度加权 MFU 为 **46.57%–46.82%**，目标为 80%。
 
 ## 完整请求与官方实现对照
 
@@ -20,6 +20,7 @@
 | `mixed4` · NVFP4 MoE / W8A8 | 341.85 s | 3.39× | 484.94 s | 2.118 | 30.79%–30.98% |
 | `mixed4` · QK/PV 均为 INT8 | 424.18 s | 2.73× | 563.90 s | 2.939 | 22.18%–22.32% |
 | `mfu` · BF16 attention | 480.19 s | 2.41× | 549.76 s | 2.909 | 41.46%–41.69% |
+| `mfu-parallel` · FA2 / FP8 MoE | 397.19 s | 2.92× | 532.45 s | 2.590 | 46.57%–46.82% |
 
 官方仓库、模型卡和研究报告指定 Hopper 或介绍架构，均未给出该请求的官方耗时。上游 FA3 和默认 MoE tile 无法直接在 SM120 运行。同机 BF16 兼容基线保留上游权重、采样步数和 CP8/EP8，并采用 FA2 + learned sink、适配共享内存的 BF16 MoE tile，以及各组共用的 BF16 稀疏精炼 attention。 [SandAI GitHub](https://github.com/SandAI-org/MAGI-2-preview) · [Hugging Face](https://huggingface.co/sand-ai/MAGI-2-preview) · [SandAI Research](https://sand.ai/blog/magi-2-preview)
 
@@ -27,7 +28,7 @@
 
 加权 MFU 用每种精度的有效 FLOPs 除以对应的稠密峰值，再将各项相加并除以八卡的实测卡秒。区间两端分别按 TF32、FP32 峰值核算少量 FP32 输入的算子。80% 目标沿用这一口径。 [MFU](docs/benchmark.md)
 
-对表中预览 MFU 最高的 `mfu` · BF16 attention，计入预览与精炼的全部前向后，加权 MFU 为 37.97%–38.14%。以这两个 DiT 的有效矩阵 FLOPs 为分子、模型就绪至成片为分母时为 30.26%–30.39%。 [DiT FLOPs](measurements/primary/highfull_efficiency.json)
+对表中预览 MFU 最高的 `mfu-parallel` · FA2 / FP8 MoE，计入预览与精炼的全部前向后，加权 MFU 为 41.91%–42.10%。以这两个 DiT 的有效矩阵 FLOPs 为分子、模型就绪至成片为分母时为 36.58%–36.75%。 在同一工作量和精度构成下，80% 的预览 MFU 需要约 1.51 s/热步。 [DiT FLOPs](measurements/primary/highparallel_efficiency.json)
 
 ### 成片质量
 
@@ -40,6 +41,7 @@
 | `balanced` · W8A8 投影 + 固定累加 | 0.8443 | 0.7685 |
 | `mixed4` · NVFP4 MoE / W8A8 | 0.8391 | 0.6727 |
 | `mixed4` · QK/PV 均为 INT8 | 0.8451 | 0.7719 |
+| `mfu-parallel` · FA2 / FP8 MoE | 0.8335 | 0.8032 |
 
 [逐次测量](measurements/primary) · [完整请求各阶段耗时](docs/results.md)
 
