@@ -28,11 +28,13 @@ from concurrent.futures import ThreadPoolExecutor
 from typing import Any
 
 import torch
+import torch.distributed as dist
 from safetensors import safe_open
 from tqdm.auto import tqdm
 
 from inference.common.magi2_config import EngineConfig
 from inference.infra.distributed import psm
+from inference.infra.distributed.psm import get_expert_tensor_parallel_group
 from inference.utils import print_rank_0
 
 _INDEX_NAME = "model.safetensors.index.json"
@@ -98,7 +100,17 @@ def _read_ep_slice(handle: Any, key: str, target: torch.Tensor | None) -> torch.
     if start >= real_rows:
         return torch.zeros_like(target, device="cpu")
 
-    chunk = view[start : min(start + shard_rows, real_rows)]
+    rows = slice(start, min(start + shard_rows, real_rows))
+    tp_group = get_expert_tensor_parallel_group()
+    if tp_group is not None and key.endswith((".W_gate", ".W_up", ".W_down")):
+        axis = 1 if key.endswith(".W_down") else 2
+        width = target.shape[axis]
+        if width * dist.get_world_size(tp_group) != view.get_shape()[axis]:
+            raise ValueError(f"Unexpected expert TP shard shape for {key}")
+        lo = dist.get_rank(tp_group) * width
+        middle = slice(lo, lo + width)
+        return (view[rows, middle, :] if axis == 1 else view[rows, :, middle]).contiguous()
+    chunk = view[rows]
     if chunk.shape[0] == shard_rows:
         return chunk
     padding = torch.zeros((shard_rows - chunk.shape[0], *chunk.shape[1:]), dtype=chunk.dtype)

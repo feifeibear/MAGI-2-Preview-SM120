@@ -27,7 +27,7 @@ CONFIG = {
 }
 
 
-def useful_flops(branches, attention="bf16", routed="bf16", dense_counts=None, mhc_bf16x2_tokens=0):
+def useful_flops(branches, attention="bf16", routed="bf16", dense_counts=None, mhc_bf16x2_tokens=0, attention_projection=None):
     """Table of useful matrix multiplies. Each row counts a multiply-add as 2."""
     if not isinstance(branches, list) or not branches:
         raise ValueError("Each capture needs at least one independent sequence.")
@@ -60,18 +60,27 @@ def useful_flops(branches, attention="bf16", routed="bf16", dense_counts=None, m
         pair_flops = counts.pop("attn_qk_av_bf16")
         counts["attn_qk_int8"] = pair_flops // 2
         counts["attn_av_fp8"] = pair_flops // 2
+    elif attention in ("int8-qk-pv", "int8-qk-pv-smooth"):
+        counts["attn_qk_pv_int8"] = counts.pop("attn_qk_av_bf16")
     elif attention not in ("bf16", "fa2"):
         raise ValueError(f"Unknown attention kernel precision: {attention}")
-    if routed == "fp8":
-        counts["moe_routed_gate_up_down_fp8"] = counts.pop("moe_routed_gate_up_down_bf16")
+    if routed in ("fp8", "nvfp4"):
+        suffix = "fp4" if routed == "nvfp4" else "fp8"
+        counts[f"moe_routed_gate_up_down_{suffix}"] = counts.pop("moe_routed_gate_up_down_bf16")
     elif routed not in ("bf16", "compat"):
         raise ValueError(f"Unknown routed expert precision: {routed}")
+    if attention_projection and attention_projection != "bf16":
+        if attention_projection not in ("int8-row", "int8-group128", "int8-smooth"):
+            raise ValueError(f"Unknown attention projection {attention_projection!r}")
+        qkv_out = layers * 2 * s * d * (4*d)
+        counts["attn_qkv_out_gate_bf16"] -= qkv_out
+        counts["attn_qkv_out_int8"] = qkv_out
     if dense_counts is not None:
         shared = dense_counts["all_tokens_at_threshold"]
         video = dense_counts["video_tokens_at_threshold"]
         if not (0 <= video <= shared <= s):
             raise ValueError("FP8 dense projection token counts exceed useful tokens.")
-        qkv = 2 * d * (3*d) * (moe_layers * shared + (layers-moe_layers) * video)
+        qkv = 0 if attention_projection else 2 * d * (3*d) * (moe_layers * shared + (layers-moe_layers) * video)
         split = moe_layers * 2 * d * d * shared
         counts["attn_qkv_out_gate_bf16"] -= qkv
         counts["moe_split_merge_bf16"] -= split
@@ -142,14 +151,51 @@ def capture(path, upstream_args):
                 mhc_calls[0] += 1
                 return raw_mhc(*args,**kwargs)
             sm120_mhc_projection.project = observed_mhc
+        # Identify the checkpoint representation actually installed on all real expert ranks.
+        from inference.model.magi2_preview import CoreMultiHeadMoE
+        backend_counts = [0, 0, 0]
+        for module in sampler.model.modules():
+            if isinstance(module, CoreMultiHeadMoE) and module.has_real_moe_heads:
+                if hasattr(module, "W_gate_nvfp4_blocks") and module.W_gate.dtype == torch.uint8:
+                    backend_counts[2] += 1
+                elif hasattr(module, "W_gate_scale") and module.W_gate.dtype == torch.float8_e4m3fn:
+                    backend_counts[1] += 1
+                elif module.W_gate.dtype == torch.bfloat16:
+                    backend_counts[0] += 1
+                else:
+                    raise ValueError("Cannot identify the precision of loaded routed expert weights")
+        loaded = torch.tensor(backend_counts, device="cuda")
+        dist.all_reduce(loaded)
+        modes = [name for name, count in zip(("bf16", "fp8", "nvfp4"), loaded.tolist()) if count]
+        if len(modes) != 1:
+            raise ValueError(f"Cannot assign one FLOP denominator to routed expert modes {modes}")
+        routed_precision = modes[0]
+        projection_modules = [m for n, m in sampler.model.named_modules()
+                              if n.endswith((".attention.linear_qkv", ".attention.linear_proj"))]
+        packed_modes = {("int8-smooth" if hasattr(m, "_attention_smooth_scale") else
+                         "int8-group128" if m._attention_int8_group == 128 else "int8-row")
+                        for m in projection_modules if hasattr(m, "_attention_w8")}
+        if packed_modes and (len(packed_modes) != 1 or
+                             not all(hasattr(m, "_attention_w8") for m in projection_modules)):
+            raise ValueError("Cannot count FLOPs for partially packed INT8 attention projections")
+        projection = next(iter(packed_modes), None)
+        if not projection and not any(hasattr(m, "_fp8_weight") for m in projection_modules):
+            projection = "bf16"
+        split_fp8 = any(n.endswith(".mlp.split_linear") and hasattr(m, "_fp8_weight")
+                        for n, m in sampler.model.named_modules())
+        sm120 = torch.cuda.get_device_capability() == (12, 0)
         gpu = torch.cuda.get_device_name()
         meta = {"upstream_sha": revision.stdout.strip() or "unavailable",
                 "tracked_changes": None if changes.returncode else bool(changes.stdout),
                 "counter_sha": UPSTREAM_SHA, "gpu_rank0": gpu, "cards": cards,
                 "float32_matmul_precision": torch.get_float32_matmul_precision(),
                 "skip_load_model_env": os.getenv("SKIP_LOAD_MODEL"),
-                "attention_precision": os.getenv("MAGI2_SM120_PREVIEW_ATTN") or "bf16",
-                "routed_precision": os.getenv("MAGI2_SM120_MOE") or "bf16",
+                "attention_precision": (os.getenv("MAGI2_SM120_PREVIEW_ATTN") or "bf16") if sm120 else "bf16",
+                "attention_projection": projection,
+                "attention_ulysses_size": int(os.getenv("MAGI2_SM120_ULYSSES") or psm.get_world_size("cp")),
+                "attention_ring_layout": os.getenv("MAGI2_SM120_RING_LAYOUT", "ring"),
+                "routed_precision": routed_precision,
+                "requested_routed_backend": os.getenv("MAGI2_SM120_MOE") or "bf16",
                 "cp": psm.get_world_size("cp"), "ep": psm.get_world_size("ep")}
 
         def before(model, inputs):
@@ -167,7 +213,7 @@ def capture(path, upstream_args):
             pad = sampler.data_proxy.get_saved_data("pad_size")
             if sum(sum(b.values()) for b in branches) + pad != inputs[0].shape[0]:
                 raise ValueError("Global token lengths disagree with the preview forward input.")
-            if dist.get_rank() == 0 and os.getenv("MAGI2_SM120_DENSE") == "fp8":
+            if dist.get_rank() == 0 and split_fp8:
                 # The candidate does FP8 on global QKV / split for rank chunks >=512.
                 # The four modality-specific QKV layers only quantize eligible video chunks.
                 total = inputs[0].shape[0]
@@ -249,7 +295,9 @@ def capture(path, upstream_args):
             trace.close()
 
 
-def summarize(path, skip, bf16_peak, extra_peaks=None):
+def summarize(path, skip, bf16_peak, extra_peaks=None, nvfp4_peak=None):
+    if nvfp4_peak is not None and (not math.isfinite(nvfp4_peak) or nvfp4_peak <= 0):
+        raise ValueError("NVFP4 peak must be finite and positive.")
     if skip < 0 or (bf16_peak is not None and (not math.isfinite(bf16_peak) or bf16_peak <= 0)):
         raise ValueError("skip-first must be nonnegative and BF16 peak must be finite and positive.")
     groups = defaultdict(list)
@@ -275,7 +323,8 @@ def summarize(path, skip, bf16_peak, extra_peaks=None):
                 raise ValueError("Inconsistent step metadata or invalid elapsed time.")
             flops = useful_flops(r["branches"], r.get("attention_precision", "bf16"),
                                  r.get("routed_precision", "bf16"), r.get("dense_fp8_counts"),
-                                 r.get("mhc_bf16x2_token_projections",0))
+                                 r.get("mhc_bf16x2_token_projections",0),
+                                 attention_projection=r.get("attention_projection"))
             if r["step"] > skip:
                 seconds_total += r["seconds"]
                 for name, number in flops.items():
@@ -294,6 +343,7 @@ def summarize(path, skip, bf16_peak, extra_peaks=None):
                "bf16_matrix_share": bf16 / counted,
                "direct_bf16_matrix_share": bf16_direct / counted,
                "dual_bf16_useful_matrix_share": bf16_dual / counted,
+               "fp4_matrix_share": sum(n for k, n in totals.items() if k.endswith("_fp4")) / counted,
                "fp8_matrix_share": sum(n for k, n in totals.items() if k.endswith("_fp8")) / counted,
                "int8_matrix_share": sum(n for k, n in totals.items() if k.endswith("_int8")) / counted}
         if bf16_peak is not None:
@@ -304,11 +354,15 @@ def summarize(path, skip, bf16_peak, extra_peaks=None):
             if bf16_peak is None or any(not math.isfinite(x) or x <= 0 for x in extra_peaks):
                 raise ValueError("Weighted MFU needs positive, finite BF16, FP8, INT8, FP32 and TF32 per-GPU peaks.")
             fp8_peak, int8_peak, fp32_peak, tf32_peak = extra_peaks
+            if out["fp4_matrix_share"] and nvfp4_peak is None:
+                raise ValueError("Supply --nvfp4-peak (dense NVFP4 TFLOP/s per GPU) for FP4 weighted MFU.")
             def normalized(aux_peak,dual_bf16_dots=1):
-                peaks = {"bf16": bf16_peak, "fp8": fp8_peak, "int8": int8_peak, "operands": aux_peak, "bf16x2": bf16_peak / dual_bf16_dots}
+                peaks = {"fp4": nvfp4_peak, "bf16": bf16_peak, "fp8": fp8_peak, "int8": int8_peak, "operands": aux_peak, "bf16x2": bf16_peak / dual_bf16_dots}
                 return 100 * sum(f / peaks[name.rsplit("_", 1)[-1]] for name, f in totals.items()) / (1e12 * cards * seconds_total)
             out["assumed_peaks_tops_or_tflops_per_gpu"] = {
                 "BF16": bf16_peak, "FP8": fp8_peak, "INT8": int8_peak, "FP32": fp32_peak, "TF32": tf32_peak}
+            if nvfp4_peak is not None:
+                out["assumed_peaks_tops_or_tflops_per_gpu"]["NVFP4"] = nvfp4_peak
             out["weighted_mfu_percent_fp32_operands_at_tf32_peak"] = normalized(tf32_peak)
             out["weighted_mfu_percent_fp32_operands_at_fp32_peak"] = normalized(fp32_peak)
             if any(k.endswith("_bf16x2") for k in totals):
@@ -327,6 +381,7 @@ def main():
     s.add_argument("trace", type=Path)
     s.add_argument("--skip-first", type=int, default=0, help="Warmup steps excluded per sample.")
     s.add_argument("--bf16-peak", type=float, help="Per-GPU dense BF16 in decimal TFLOP/s.")
+    s.add_argument("--nvfp4-peak", type=float, help="Per-GPU dense NVFP4 TFLOP/s at the chosen reference clock.")
     s.add_argument("--mixed-peaks", type=float, nargs=4, metavar=("FP8", "INT8", "FP32", "TF32"),
                    help="Dense FP8/INT8/FP32/TF32 reference peaks per GPU. Report both FP32-operand endpoint assumptions.")
     args = parser.parse_args()
@@ -334,7 +389,7 @@ def main():
         options = args.upstream[1:] if args.upstream[:1] == ["--"] else args.upstream
         capture(args.trace, options)
     else:
-        print(json.dumps(summarize(args.trace, args.skip_first, args.bf16_peak, args.mixed_peaks), indent=2))
+        print(json.dumps(summarize(args.trace, args.skip_first, args.bf16_peak, args.mixed_peaks, args.nvfp4_peak), indent=2))
 
 
 if __name__ == "__main__":

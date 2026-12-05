@@ -40,6 +40,7 @@ from torch.library import triton_op, wrap_triton
 
 from inference.common.magi2_config import ModelConfig, MoEConfig
 from inference.infra.distributed import psm
+from inference.infra.distributed.psm import get_expert_tensor_parallel_group
 from inference.infra.parallelism.all_to_all_primitive import (
     batch_scatter_head_gather_seqlen,
     scatter_seqlen_gather_head,
@@ -213,6 +214,15 @@ class GroupedLinearBase(nn.Module):
             if self.bias is not None
             else None
         )
+        if (hasattr(self, "_attention_w8") and input.dtype == torch.bfloat16
+                and input.is_cuda and not torch.is_grad_enabled() and self.bias is None):
+            from inference.model.sm120_int8_projection import apply
+
+            if self.num_experts == 1:
+                return apply(self, input, 0)
+            splits = _m_splits_from(cu_seqlens, m_splits)
+            chunks = torch.split(_maybe_gather(input, gather_ids), splits, dim=0)
+            return torch.cat([apply(self, c, i) for i, c in enumerate(chunks)])
         if (hasattr(self, "_fp8_weight") and input.dtype == torch.bfloat16 and input.is_cuda
                 and not torch.is_grad_enabled() and self.bias is None):
             from inference.model.sm120_linear import fp8_linear
@@ -2259,11 +2269,21 @@ def _flash_attn_with_sink_impl(
     q, k, v = q.squeeze(0).bfloat16(), k.squeeze(0).bfloat16(), v.squeeze(0).bfloat16()
     if attn_sinks is not None and attn_sinks.numel() == 0:
         attn_sinks = None
-    attn_sinks = _attention_sinks_for_cp(attn_sinks)
-
     compact = (os.getenv("MAGI2_SM120_EXCHANGE") == "fp8"
                and torch.cuda.get_device_capability(q.device) == (12, 0)
                and os.getenv("MAGI2_DETERMINISTIC", "0") != "1")
+    u_env = os.getenv("MAGI2_SM120_ULYSSES")
+    if (u_env and torch.cuda.get_device_capability(q.device) == (12, 0)
+            and not torch.is_grad_enabled() and int(u_env) != psm.get_world_size("cp")):
+        from inference.infra.parallelism.sm120_ring_attention import ring_attention
+
+        if ((cu_seqlens_q is None) != (cu_seqlens_k is None)
+                or (cu_seqlens_q is not None and not torch.equal(cu_seqlens_q, cu_seqlens_k))):
+            raise ValueError("Hybrid parallelism expects self-attention with identical Q/K sequence boundaries")
+        return ring_attention(q, k, v, cu_seqlens_q, cp_split_sizes, psm.get_parallel_group("cp"),
+                              int(u_env), attn_softcap, attn_sinks,
+                              os.getenv("MAGI2_SM120_PREVIEW_ATTN", "fa2"), compact)
+    attn_sinks = _attention_sinks_for_cp(attn_sinks)
     if psm.get_world_size("cp") > 1:
         q, k, v = batch_scatter_head_gather_seqlen(
             [q, k, v], cp_split_sizes, psm.get_parallel_group("cp"), compact=compact
@@ -2593,9 +2613,18 @@ class CoreMultiHeadMoE(nn.Module):
         self.num_experts = config.num_experts
         self.topk = config.top_k
         self.d_head = config.hidden_size // config.num_heads
+        self.expert_tp_group = get_expert_tensor_parallel_group()
         self.d_expert = config.expert_intermediate_size
+        if self.expert_tp_group is not None:
+            tp_size = dist.get_world_size(self.expert_tp_group)
+            if self.d_expert % tp_size:
+                raise ValueError("Expert intermediate size must be divisible by expert TP size")
+            self.d_expert //= tp_size
         self.flatten_num_experts = self.num_heads * self.num_experts
         self.ep_size = psm.get_world_size("ep")
+
+        if self.expert_tp_group is not None and self.num_heads % self.ep_size:
+            raise ValueError("Expert TP requires the number of MoE heads to divide evenly across EP owners")
 
         # When num_heads is not divisible by ep_size, pad to next multiple.
         # Ranks beyond the real head range hold dummy (zero) weights and
@@ -2674,6 +2703,23 @@ class CoreMultiHeadMoE(nn.Module):
                 self.W_up.zero_()
                 self.W_down.zero_()
 
+    def _apply(self, fn, recurse=True):
+        # Stage-level OffloadUtils and Sampler call model.to(...). Keep the routed
+        # CPU bank registered for state_dict while moving the router and shared model.
+        names = getattr(self, "_host_expert_names", ())
+        if not names:
+            return super()._apply(fn, recurse=recurse)
+        held = []
+        for name in names:
+            entries = self._parameters if name in self._parameters else self._buffers
+            held.append((entries, name, entries[name]))
+            entries[name] = None
+        try:
+            return super()._apply(fn, recurse=recurse)
+        finally:
+            for entries, name, value in held:
+                entries[name] = value
+
     @torch.no_grad()
     def pack_fp8_weights(self) -> None:
         from inference.flash_mh_moe.triton.mh_moe_fwd import pack_expert_weights
@@ -2685,6 +2731,19 @@ class CoreMultiHeadMoE(nn.Module):
         for name, weight, scale in zip(names, packed, scales):
             setattr(self, name, nn.Parameter(weight, requires_grad=False))
             self.register_buffer(f"{name}_scale", scale, persistent=False)
+
+    @torch.no_grad()
+    def pack_nvfp4_weights(self) -> None:
+        from inference.flash_mh_moe.nvfp4 import pack_weights
+
+        if not self.has_real_moe_heads:
+            return
+        gate_up, down = pack_weights(self.W_gate, self.W_up, self.W_down)
+        self.W_up = None
+        for name, (packed, block_scales, global_scales) in zip(("W_gate", "W_down"), (gate_up, down)):
+            setattr(self, name, nn.Parameter(packed, requires_grad=False))
+            self.register_buffer(f"{name}_nvfp4_blocks", block_scales, persistent=False)
+            self.register_buffer(f"{name}_nvfp4_global", global_scales, persistent=False)
 
     def _route(self, x_heads: torch.Tensor) -> tuple[torch.Tensor, torch.Tensor]:
         num_heads = x_heads.size(1)
@@ -2707,24 +2766,39 @@ class CoreMultiHeadMoE(nn.Module):
         topk_probs: torch.Tensor,
         topk_indices: torch.Tensor,
     ) -> torch.Tensor:
-        fixed = os.getenv("MAGI2_SM120_FIXED_COMBINE") == "1"
+        nvfp4 = hasattr(self, "W_gate_nvfp4_blocks")
+        fixed = nvfp4 or os.getenv("MAGI2_SM120_FIXED_COMBINE") == "1"
         routing = _mh_moe_global_sort(
             topk_probs=topk_probs,
             topk_indices=topk_indices,
             num_experts=self.num_experts, return_order=fixed,
         )
         gather_ids, probs, expert_offsets = routing[:3]
+        if nvfp4:
+            from inference.flash_mh_moe.nvfp4 import routed_forward
+            return routed_forward(
+                x_heads, probs, expert_offsets, routing[3],
+                (self.W_gate, self.W_gate_nvfp4_blocks, self.W_gate_nvfp4_global),
+                (self.W_down, self.W_down_nvfp4_blocks, self.W_down_nvfp4_global),
+            )
+        prefetch = getattr(self, "_prefetch_experts", None)
+        if prefetch is not None:
+            manager, index = prefetch
+            gate, up, down, *scales = manager.weights(index)
+        else:
+            gate, up, down = self.W_gate, self.W_up, self.W_down
+            scales = ((self.W_gate_scale, self.W_up_scale, self.W_down_scale)
+                      if hasattr(self, "W_gate_scale") else None)
         return _mh_moe_fwd(
             x=x_heads,
             gather_ids=gather_ids,
             probs=probs,
             expert_offsets=expert_offsets,
-            W_gate=self.W_gate,
-            W_up=self.W_up,
-            W_down=self.W_down,
+            W_gate=gate,
+            W_up=up,
+            W_down=down,
             sorted_order=routing[3] if fixed else None,
-            weight_scales=(self.W_gate_scale, self.W_up_scale, self.W_down_scale)
-            if hasattr(self, "W_gate_scale") else None,
+            weight_scales=scales,
         )
 
     def _forward_impl(self, x: torch.Tensor) -> torch.Tensor:
@@ -2740,6 +2814,18 @@ class CoreMultiHeadMoE(nn.Module):
         if compact:
             from inference.infra.parallelism.sm120_exchange import fp8_all_to_all
             exchange = fp8_all_to_all
+        chunks = int(os.getenv("MAGI2_SM120_EP_CHUNKS", "1"))
+        if chunks < 1:
+            raise ValueError("MAGI2_SM120_EP_CHUNKS must be positive")
+        if chunks > 1 and (not sm120 or self.ep_size <= 1 or (self.ep_pad_heads and not active_only)):
+            raise ValueError(
+                "MAGI2_SM120_EP_CHUNKS > 1 requires SM120 and a multi-rank EP group "
+                "with evenly divided heads or MAGI2_SM120_EP=active"
+            )
+        if self.expert_tp_group is not None or chunks > 1:
+            from inference.infra.parallelism.sm120_expert_pipeline import parallel_experts
+
+            return parallel_experts(self, x_heads, exchange, chunks).reshape_as(x)
         if self.ep_pad_heads > 0 and not active_only:
             x_heads = torch.cat(
                 [x_heads, self._ep_pad_zeros.expand(x_heads.shape[0], -1, -1)], dim=1

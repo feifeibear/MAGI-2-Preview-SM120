@@ -5,13 +5,14 @@ Overlapping/nonidentical Q ranges use the upstream generic fallback.
 """
 
 from functools import lru_cache
+import os
 import numpy as np
 import torch
 import triton
 import triton.language as tl
 
 
-def build_schedule(q_ranges, k_ranges, n_q, n_k, block_m=64):
+def build_schedule(q_ranges, k_ranges, n_q, n_k, block_m=64, longest_first=False):
     qr, kr = np.asarray(q_ranges, dtype=np.int32), np.asarray(k_ranges, dtype=np.int32)
     if qr.shape != kr.shape or qr.ndim != 2 or qr.shape[1] != 2 or not len(qr):
         return None
@@ -45,17 +46,22 @@ def build_schedule(q_ranges, k_ranges, n_q, n_k, block_m=64):
             offsets[group_ids + 1],
         )
     )
+    if longest_first:
+        # Start expensive CTAs early, preserving key traversal order within every tile.
+        prefix = np.r_[0, np.cumsum(key_intervals[:, 1] - key_intervals[:, 0], dtype=np.int64)]
+        work = prefix[query_tiles[:, 3]] - prefix[query_tiles[:, 2]]
+        query_tiles = query_tiles[np.argsort(-work, kind="stable")]
     return np.ascontiguousarray(query_tiles, dtype=np.int32), np.ascontiguousarray(
         key_intervals, dtype=np.int32
     )
 
 
 @lru_cache(maxsize=2)
-def _device_schedule(qr, kr, mask_types, n_q, n_k):
+def _device_schedule(qr, kr, mask_types, n_q, n_k, longest_first):
     # The data proxy builds fresh immutable range tensors for each new mask.
     if mask_types is not None and bool(mask_types.any().item()):
         return None
-    schedule = build_schedule(qr.cpu().numpy(), kr.cpu().numpy(), n_q, n_k)
+    schedule = build_schedule(qr.cpu().numpy(), kr.cpu().numpy(), n_q, n_k, longest_first=longest_first)
     if schedule is None:
         return None
     return tuple(torch.from_numpy(x).to(qr.device) for x in schedule)
@@ -120,7 +126,8 @@ def refiner_range_attention(q, k, v, qr, kr, mask_types):
         or q.shape[1] % k.shape[1]
     ):
         return None
-    schedule = _device_schedule(qr, kr, mask_types, q.shape[0], k.shape[0])
+    longest_first = os.getenv("MAGI2_SM120_REFINER_LONGEST_FIRST") == "1"
+    schedule = _device_schedule(qr, kr, mask_types, q.shape[0], k.shape[0], longest_first)
     if schedule is None:
         return None
     query_tiles, key_ranges = schedule

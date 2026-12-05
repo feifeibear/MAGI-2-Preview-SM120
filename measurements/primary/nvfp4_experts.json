@@ -1,0 +1,68 @@
+{
+  "kind": "routed_moe_native_nvfp4",
+  "world": 8,
+  "active": 6,
+  "weights": "release-layer-2",
+  "gpu": "NVIDIA RTX PRO 6000 Blackwell Server Edition",
+  "tokens": 115448,
+  "heads_per_active_rank": 2,
+  "topk": 6,
+  "source": "seeded Gaussian input and checkpoint router",
+  "timing_boundary": "sorted CSR to combined output",
+  "max_rank_ms": {
+    "bf16": [
+      17.785728454589844,
+      17.345632553100586,
+      17.27996826171875,
+      17.272384643554688,
+      17.239967346191406
+    ],
+    "fp8": [
+      10.029376029968262,
+      9.7608003616333,
+      9.723936080932617,
+      9.729920387268066,
+      9.73852825164795
+    ],
+    "nvfp4": [
+      14.850432395935059,
+      14.804991722106934,
+      14.905216217041016,
+      14.840352058410645,
+      14.880127906799316
+    ]
+  },
+  "median_ms": {
+    "bf16": 17.27996826171875,
+    "fp8": 9.73852825164795,
+    "nvfp4": 14.850432395935059
+  },
+  "quantization_fixture_max_abs": 0.0,
+  "native_gemm_vs_decoded_rel_l2": 3.059967639273964e-05,
+  "activation_pack_vs_independent_max_abs": 0.0,
+  "weight_pack_vs_independent_max_abs": 0.0,
+  "w4a4_vs_bf16_rel_l2": 0.14381448924541473,
+  "w4a4_vs_bf16_max_abs": 1.0625,
+  "sampled_native_vs_nvfp4_reference_rel_l2": 0.00019453768618404865,
+  "sampled_bf16_vs_fp32_rel_l2": 0.0028407422360032797,
+  "implementation": {
+    "cutlass_version": "v4.1.0",
+    "nvcc": "12.8.93",
+    "arch": "sm_120a",
+    "sass": "OMMA.SF.16864.F32.E2M1.E2M1.UE4M3.4X",
+    "library_sha256": "4adeaac90ef931b46304efffab0aac42602cdc0994733e004ca9df18aa718e24",
+    "epilogue": "BF16",
+    "accumulation": "FP32",
+    "operand_quantization": "E2M1 nearest even; 16 adjacent reduction-axis elements per unsigned E4M3 scale; FP32 global scales",
+    "projections": [
+      "gate",
+      "up",
+      "down"
+    ]
+  },
+  "packed_weight_bytes_vs_bf16": {
+    "components": "gate, up, down only on each active rank and layer; includes block scales and 2 per-expert FP32 globals",
+    "bf16": 1006632960,
+    "nvfp4": 283119616
+  }
+}

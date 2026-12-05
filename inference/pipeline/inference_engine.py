@@ -14,6 +14,8 @@
 
 import json
 import os
+from contextlib import contextmanager
+from contextvars import ContextVar
 import re
 from dataclasses import dataclass
 from typing import Literal, Optional
@@ -114,6 +116,7 @@ class Magi2InferenceEngine:
         self.device = device
         self.dtype = weight_dtype
 
+        self._resident_text_mode = ContextVar("magi2_resident_text_mode", default=None)
         self._text_enc_mode = OffloadMode.resolve_from_env("text_enc", OffloadMode.CPU)
         self._preview_mode = OffloadMode.resolve_from_env("magi2_preview", OffloadMode.ROUNDTRIP)
         self._refiner_mode = OffloadMode.resolve_from_env("magi2_refiner", OffloadMode.ROUNDTRIP)
@@ -235,9 +238,26 @@ class Magi2InferenceEngine:
         audio_latent_length = int(round(seconds * audio_latent_fps))
         return video_latent_length, audio_latent_length
 
+    @contextmanager
+    def _text_phase(self, staged):
+        if not staged:
+            yield
+            return
+        source = self.text_embedding_broadcaster.is_src_rank
+        if source:
+            OffloadUtils.load(_text_encoder_cache, self.device)
+        token = self._resident_text_mode.set(OffloadMode.GPU)
+        try:
+            yield
+        finally:
+            self._resident_text_mode.reset(token)
+            if source:
+                OffloadUtils.offload(_text_encoder_cache)
+
     def get_text_embedding(self, prompt: str) -> torch.Tensor:
         if self.text_embedding_broadcaster.is_src_rank:
-            embedding = get_text_encoder_embedding(prompt, self.dtype, self._text_enc_mode)
+            mode = self._resident_text_mode.get() or self._text_enc_mode
+            embedding = get_text_encoder_embedding(prompt, self.dtype, mode)
         else:
             embedding = None
         return self.text_embedding_broadcaster.broadcast(embedding)
@@ -382,11 +402,12 @@ class Magi2InferenceEngine:
         print_rank_0(f"[magi2] image special tokens: {target_strs}")
         if self.text_embedding_broadcaster.is_src_rank:
             assert _text_encoder_cache is not None, "Text encoder not initialized"
-            OffloadUtils.maybe_load(_text_encoder_cache, self._text_enc_mode, self.device)
+            mode = self._resident_text_mode.get() or self._text_enc_mode
+            OffloadUtils.maybe_load(_text_encoder_cache, mode, self.device)
             special_token = _text_encoder_cache.get_special_token(
                 prompt, target_strs, text_feature
             )
-            OffloadUtils.maybe_offload(_text_encoder_cache, self._text_enc_mode)
+            OffloadUtils.maybe_offload(_text_encoder_cache, mode)
             special_token = special_token.to(device=self.device, dtype=self.dtype)
         else:
             special_token = None
@@ -406,7 +427,13 @@ class Magi2InferenceEngine:
         magi2_refiner_num_inference_steps: Optional[int] = None,
     ):
 
-        OffloadUtils.maybe_load(self.model, self._preview_mode, self.device)
+        staged = (
+            os.getenv("MAGI2_SM120_STAGE_WEIGHTS") == "1"
+            and self._text_enc_mode == OffloadMode.ROUNDTRIP
+            and self._preview_mode == OffloadMode.ROUNDTRIP
+        )
+        if not staged:
+            OffloadUtils.maybe_load(self.model, self._preview_mode, self.device)
 
         self.latent_height = (
             preview_height // self.vae_stride[1] // self.patch_size[1] * self.patch_size[1]
@@ -429,17 +456,19 @@ class Magi2InferenceEngine:
                 prompt, ref_image_ids.reshape(-1).tolist()
             )
 
-        if self._text_enc_mode == OffloadMode.ROUNDTRIP:
+        if self._text_enc_mode == OffloadMode.ROUNDTRIP and not staged:
             OffloadUtils.offload(self.model)
             torch.cuda.empty_cache()
 
-        context = self.get_text_embedding(prompt)
-        context_null = self.get_null_feature()
-        ref_image_special_tokens = (
-            self.get_special_token(prompt, ref_image_ids, context).unsqueeze(0)
-            if ref_image_ids is not None
-            else None
-        )
+        # Keep the text encoder resident for conditional, unconditional and image-token reads.
+        with self._text_phase(staged):
+            context = self.get_text_embedding(prompt)
+            context_null = self.get_null_feature()
+            ref_image_special_tokens = (
+                self.get_special_token(prompt, ref_image_ids, context).unsqueeze(0)
+                if ref_image_ids is not None
+                else None
+            )
 
         if self._text_enc_mode == OffloadMode.ROUNDTRIP:
             torch.cuda.empty_cache()

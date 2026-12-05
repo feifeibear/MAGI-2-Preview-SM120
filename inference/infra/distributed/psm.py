@@ -28,6 +28,7 @@ groups are ``[0,1,2,3]`` and ``[4,5,6,7]``; dp groups are ``[0,4]``,
 All inference code accesses groups through the ``psm`` singleton below.
 """
 
+import os
 from datetime import timedelta
 from typing import List, Optional
 
@@ -39,6 +40,7 @@ _DP_GROUP = None
 _DP_RANKS: Optional[List[int]] = None
 _EP_GROUP = None
 _EP_RANKS: Optional[List[int]] = None
+_EXPERT_TP_GROUP = None
 
 
 def initialize_model_parallel(cp_size: int = 1, distributed_timeout_minutes: int = 30) -> None:
@@ -69,7 +71,22 @@ def initialize_model_parallel(cp_size: int = 1, distributed_timeout_minutes: int
 
 def initialize_expert_parallel(ep_size: int) -> None:
     """Create ep groups.  Call after ``initialize_model_parallel``."""
-    global _EP_GROUP, _EP_RANKS
+    global _EP_GROUP, _EP_RANKS, _EXPERT_TP_GROUP
+    layout = os.getenv("MAGI2_SM120_EP", "")
+    if layout in ("replica4", "ep4-tp2"):
+        world = dist.get_world_size()
+        if ep_size != 8 or world % 8:
+            raise ValueError(f"{layout} requires configured EP8 and a world size divisible by eight")
+        # Each eight-rank block becomes two four-rank expert exchange groups.
+        ep_size = 4
+        if layout == "ep4-tp2":
+            rank = dist.get_rank()
+            for block in range(0, world, 8):
+                for offset in range(4):
+                    ranks = [block + offset, block + offset + 4]
+                    group = dist.new_group(ranks)
+                    if rank in ranks:
+                        _EXPERT_TP_GROUP = group
     if ep_size <= 1:
         return
     world_size = dist.get_world_size()
@@ -80,6 +97,11 @@ def initialize_expert_parallel(ep_size: int) -> None:
         group = dist.new_group(ranks)
         if rank in ranks:
             _EP_GROUP, _EP_RANKS = group, ranks
+
+
+def get_expert_tensor_parallel_group():
+    """Two ranks sharing an expert intermediate dimension, or None."""
+    return _EXPERT_TP_GROUP
 
 
 class ParallelStateManager:

@@ -1,0 +1,53 @@
+{
+  "gpu": "NVIDIA RTX 6000D",
+  "case": "BF16 refiner sparse range attention; 63 x 68 x 120 latent grid plus 2264 audio/text tokens; 4 Q heads, 1 KV head, dimension 128; fixed synthetic Q/K/V, seed 42",
+  "timing": "single GPU; identical 64x64 tiles, 4 warps and 2 stages. Seven CUDA event measurements after warmup; only launch order changes.",
+  "runs": [
+    {
+      "kind": "refiner_tuning",
+      "config": [
+        64,
+        64,
+        4,
+        2,
+        false
+      ],
+      "ms": [
+        143.65625,
+        143.71023559570312,
+        143.67123413085938,
+        143.49270629882812,
+        143.8052520751953,
+        143.6383056640625,
+        143.69664001464844
+      ],
+      "median_ms": 143.67123413085938,
+      "relative_l2_vs_anchor": 0.0,
+      "max_lse_diff": 0.0,
+      "same_bits": true
+    },
+    {
+      "kind": "refiner_tuning",
+      "config": [
+        64,
+        64,
+        4,
+        2,
+        true
+      ],
+      "ms": [
+        129.0557098388672,
+        129.22064208984375,
+        129.02099609375,
+        129.2091522216797,
+        129.070556640625,
+        129.23052978515625,
+        129.06243896484375
+      ],
+      "median_ms": 129.070556640625,
+      "relative_l2_vs_anchor": 0.0,
+      "max_lse_diff": 0.0,
+      "same_bits": true
+    }
+  ]
+}

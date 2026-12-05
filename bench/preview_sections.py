@@ -36,6 +36,9 @@ def install(sampler, out_path, selected_forward):
     ):
         wrap(preview.TransformerLayer,method,bucket)
     wrap(preview.Attention,"forward","attention_total")
+    for attention in (module for module in sampler.model.modules() if isinstance(module, preview.Attention)):
+        wrap(attention.linear_qkv, "forward", "attention_qkv_projection")
+        wrap(attention.linear_proj, "forward", "attention_output_projection")
     wrap(preview.MLP,"forward","dense_mlp_total")
     wrap(preview.MultiHeadMoELayer,"forward","moe_layer_total")
     wrap(preview.CoreMultiHeadMoE,"_forward_impl","routed_branch")
@@ -47,10 +50,28 @@ def install(sampler, out_path, selected_forward):
     wrap(preview,"scatter_seqlen_gather_head","cp_return")
     for name in ("ep_dispatch","ep_undispatch"):
         wrap(preview,name,name)
-    if os.getenv("MAGI2_SM120_EP")=="active":
+    ulysses = os.getenv("MAGI2_SM120_ULYSSES")
+    if ulysses and int(ulysses) < dist.get_world_size():
+        from inference.infra.parallelism import sm120_ring_attention as ring
+
+        wrap(ring, "batch_scatter_head_gather_seqlen", "cp_dispatch")
+        wrap(ring, "scatter_seqlen_gather_head", "cp_return")
+        wrap(ring, "_redistribute", "cp_cfg_boundary_exchange")
+
+    layout = os.getenv("MAGI2_SM120_EP")
+    if layout == "ep4-tp2" or int(os.getenv("MAGI2_SM120_EP_CHUNKS", "1")) > 1:
+        from inference.infra.parallelism import sm120_expert_pipeline as pipeline
+
+        # These boundaries include TP all-gather and reduce-scatter when enabled.
+        # The events are recorded on the calling stream, including the chunked
+        # path's communication stream. Do not also wrap its inner EP aliases.
+        wrap(pipeline, "_dispatch", "ep_dispatch")
+        wrap(pipeline, "_return", "ep_undispatch")
+    elif layout == "active":
         from inference.infra.parallelism import sm120_ep
-        wrap(sm120_ep,"active_head_dispatch","ep_dispatch")
-        wrap(sm120_ep,"active_head_undispatch","ep_undispatch")
+
+        wrap(sm120_ep, "active_head_dispatch", "ep_dispatch")
+        wrap(sm120_ep, "active_head_undispatch", "ep_undispatch")
 
     def begin(_model,_args):
         state["step"]+=1
@@ -67,7 +88,10 @@ def install(sampler, out_path, selected_forward):
         dist.all_gather_object(all_ranks,rank_summary)
         if dist.get_rank()==0:
             Path(out_path).write_text(json.dumps(dict(
-                note="inclusive CUDA event intervals, nested entries overlap",step=selected_forward,
+                note=("Inclusive CUDA event intervals on each caller stream; nested or overlapped intervals "
+                      "are not additive. CP dispatch/return cover Ulysses. CFG boundary exchange, when "
+                      "used, covers both directions. Circulating ring KV P2P is included in attention_plus_cp "
+                      "and is not separately timed."),step=selected_forward,
                 ranks=all_ranks),indent=2))
     sampler.model.register_forward_pre_hook(begin)
     sampler.model.register_forward_hook(end)

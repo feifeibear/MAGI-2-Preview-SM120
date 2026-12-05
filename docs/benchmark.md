@@ -98,3 +98,9 @@ python bench/preview_mfu.py summarize /out/preview.jsonl --skip-first 1 \
 ## 最高预览 MFU 组的启动参数
 
 在新进程中沿用 BF16 基线的命令，使用 `MAGI2_SM120_PREVIEW_ATTN=fa2`、`MAGI2_SM120_MOE=fp8`、`MAGI2_SM120_EXCHANGE=fp8`、`MAGI2_SM120_EP=active`、`MAGI2_SM120_POINTWISE=1` 和 `MAGI2_SM120_VAE=chunked`。QKV、split 与 mHC 沿用基线精度。两组 FA2 候选的三步对照显示，进一步启用 dense FP8 可让 2.905 秒/步降到 2.867 秒/步，而严格 MFU 下界从 41.51% 变为 40.45%。正式完整测量选用了前者。
+
+### 精度选择和分项计时
+
+显式设置 FP8 / NVFP4 专家、低精度 attention / 投影或 FP8 传输时，启动程序会检查设备和全局确定性模式。需要固定专家合并顺序来比较量化方案时，使用 `MAGI2_SM120_FIXED_COMBINE=1`。不设置 SM120 精度选项时沿用原有设备路径。
+
+`bench/preview_sections.py` 的 `cp_dispatch`、`cp_return` 计 Ulysses 交换，包括混合并行的行内交换。`cp_cfg_boundary_exchange` 计 CFG 对齐时移动边界 token 的双向总时间；通用 ring 的 KV P2P 落在 `attention_plus_cp`，未独立计时。流水 EP 的分发与回传事件记录在实际通信流上，TP2 时包含对应的 all-gather 和 reduce-scatter。各分项彼此可能重叠，完整前向以 trace 的最慢 rank 时间为准。较早的采集器未覆盖 U4/CFG、流水 EP 或 TP2 的部分调用，历史文件中这些路径缺少分项意味着未采集。

@@ -31,6 +31,14 @@ def load_magi2_model(config: Magi2Config) -> torch.nn.Module:
     """Load the MAGI-2 DiT model from checkpoint."""
     from inference.model.magi2_preview import Transformer
 
+    from inference.common.sm120_options import validate_precision_options
+
+    validate_precision_options(lambda: torch.cuda.get_device_capability() if torch.cuda.is_available() else None)
+    moe_backend = os.environ.get("MAGI2_SM120_MOE")
+    if moe_backend == "nvfp4":
+        from inference.flash_mh_moe.nvfp4 import native_library
+        native_library()
+
     arch = config.arch_config
     print_rank_0(
         f"[magi2] Building model: layers={arch.num_layers}, "
@@ -52,6 +60,18 @@ def load_magi2_model(config: Magi2Config) -> torch.nn.Module:
         del state_dict
         gc.collect()
 
+    expert_offload = os.getenv("MAGI2_SM120_EXPERT_OFFLOAD", "resident")
+    if expert_offload not in ("resident", "trim-padding", "prefetch"):
+        raise ValueError(f"Unknown routed expert offload mode {expert_offload!r}")
+    if expert_offload in ("trim-padding", "prefetch"):
+        from inference.model.sm120_expert_offload import trim_padding
+        trim_padding(model)
+    if expert_offload == "prefetch":
+        if (os.getenv("MAGI2_SM120_MOE") != "fp8" or os.getenv("MAGI2_DETERMINISTIC") == "1"
+                or torch.cuda.get_device_capability() != (12, 0)):
+            raise ValueError("Expert prefetch requires SM120 with the FP8 expert backend enabled")
+        from inference.model.sm120_expert_offload import prepare as prepare_expert_offload
+        prepare_expert_offload(model, torch.device("cuda", torch.cuda.current_device()))
     model = model.to(f"cuda:{torch.cuda.current_device()}")
     if (os.environ.get("MAGI2_SM120_MHC") == "bf16x2"
             and torch.cuda.get_device_capability() == (12, 0)):
@@ -59,19 +79,37 @@ def load_magi2_model(config: Magi2Config) -> torch.nn.Module:
         for layer in model.modules():
             if isinstance(layer, TransformerLayer) and hasattr(layer, "mhc_norm"):
                 layer.pack_mhc_projections()
-    if (os.environ.get("MAGI2_SM120_MOE") == "fp8"
+    if (expert_offload != "prefetch" and moe_backend in ("fp8", "nvfp4")
             and os.environ.get("MAGI2_DETERMINISTIC") != "1"
             and torch.cuda.get_device_capability() == (12, 0)):
         from inference.model.magi2_preview import CoreMultiHeadMoE
 
         for module in model.modules():
             if isinstance(module, CoreMultiHeadMoE):
-                module.pack_fp8_weights()
+                if moe_backend == "nvfp4":
+                    module.pack_nvfp4_weights()
+                else:
+                    module.pack_fp8_weights()
+    attention_projection = os.getenv("MAGI2_SM120_ATTN_PROJ")
+    if (attention_projection not in (None, "", "bf16") and os.getenv("MAGI2_DETERMINISTIC") != "1"
+            and torch.cuda.get_device_capability() == (12, 0)):
+        from inference.model.sm120_int8_projection import prepare
+
+        calibration = {}
+        if attention_projection == "int8-smooth":
+            path = os.getenv("MAGI2_SM120_ATTN_CALIBRATION")
+            if not path:
+                raise ValueError("int8-smooth requires MAGI2_SM120_ATTN_CALIBRATION pointing to the calibration .pt")
+            calibration = torch.load(path, map_location="cpu", weights_only=True)
+        for name, module in model.named_modules():
+            if name.endswith((".attention.linear_qkv", ".attention.linear_proj")):
+                prepare(module, attention_projection, calibration.get(name))
     if (os.environ.get("MAGI2_SM120_DENSE") == "fp8"
             and os.environ.get("MAGI2_DETERMINISTIC") != "1"
             and torch.cuda.get_device_capability() == (12, 0)):
         for name, module in model.named_modules():
-            if name.endswith((".attention.linear_qkv", ".mlp.split_linear")):
+            if (name.endswith(".mlp.split_linear")
+                    or (name.endswith(".attention.linear_qkv") and not attention_projection)):
                 module.prepare_sm120_fp8_projection()
     model.eval()
     gc.collect()

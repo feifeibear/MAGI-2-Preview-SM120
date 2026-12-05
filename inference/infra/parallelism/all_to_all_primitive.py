@@ -12,6 +12,7 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
+import os
 from typing import List, Tuple, Union
 
 import torch
@@ -117,6 +118,13 @@ def batch_scatter_head_gather_seqlen(
     assert all(input.dim() == 3 for input in inputs), (
         f"inputs[0].dim() {inputs[0].dim()} != 3"
     )
+    if (compact and os.getenv("MAGI2_SM120_FUSE_QKV_EXCHANGE") == "1"
+            and len(inputs) == 3 and inputs[0].shape[1] % group_world_size == 0
+            and inputs[0].shape[-1] == 128
+            and all(t.shape == inputs[0].shape and t.dtype == torch.bfloat16
+                    and t.stride(-1) == 1 for t in inputs)):
+        from .sm120_exchange import exchange_qkv
+        return exchange_qkv(inputs, split_sizes, group)
     for idx in range(len(inputs)):
         _, hn, _ = inputs[idx].shape
         if group_world_size % hn == 0 and group_world_size != hn:

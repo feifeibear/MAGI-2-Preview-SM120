@@ -142,3 +142,8 @@ from inference.model.sm120_sage_attention import sage_packed
 BACKENDS = {"triton-fp8": triton_fp8, "sage-int8-fp8": sage_int8_fp8}
 for name in ("sage2-batched", "sage3-fp4", "sage3-fp4-global"):
     BACKENDS[name] = partial(sage_packed, backend=name)
+
+from inference.model.sm120_int8_attention import packed as int8_qk_pv
+
+BACKENDS["int8-qk-pv"] = int8_qk_pv
+BACKENDS["int8-qk-pv-smooth"] = partial(int8_qk_pv, smooth=True)

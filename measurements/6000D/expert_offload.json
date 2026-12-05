@@ -1,0 +1,520 @@
+{
+  "hardware": "8 x RTX 6000D SM120, one node",
+  "fixture": "Released Preview 40-layer checkpoint, CP8 (U4 and two CFG-aligned rows), active EP8, BF16 FA2, FP8 experts, fixed combine, exact-tree pointwise, shared-expert overlap; seed 42, 3 steps, fixed synthetic text embeddings, independent 17-token padding branch.",
+  "branches": [
+    {
+      "video": 57344,
+      "audio": 250,
+      "text": 2014
+    },
+    {
+      "video": 57344,
+      "audio": 250,
+      "text": 429
+    }
+  ],
+  "memory": "PyTorch CUDA allocator statistics per rank. Loading peak includes construction on GPU, quantization, and formal ROUNDTRIP setup/load before denoising. Reset immediately before sampling; record denoising peak before final stage offload. NCCL and driver allocations outside the PyTorch allocator are excluded.",
+  "schedules": "Double buffered whole local expert shards, asynchronous H2D on a private stream and worker, at most two GPU slots per real owner and zero application-pinned host buffers.",
+  "active_expert_ranks": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5
+  ],
+  "padding_only_ranks": [
+    6,
+    7
+  ],
+  "logical_fp8_weight_and_scale_bytes_per_real_rank_per_forward": 18119614464,
+  "logical_double_slot_bytes_per_real_rank": 1006645248,
+  "modes": [
+    {
+      "mode": "resident",
+      "step_seconds": [
+        6.674325187690556,
+        5.188065652735531,
+        5.186007810756564
+      ],
+      "warm_mean_seconds": 5.187036731746048,
+      "rank_memory_bytes": [
+        {
+          "rank": 0,
+          "loading_peak_bytes": 48496871936,
+          "before_denoising_bytes": 28736063488,
+          "after_offload_bytes": 161283584,
+          "denoising_peak_bytes": 34450119680,
+          "denoising_reserved_peak_bytes": 36800823296
+        },
+        {
+          "rank": 1,
+          "loading_peak_bytes": 48496871936,
+          "before_denoising_bytes": 28736063488,
+          "after_offload_bytes": 161283584,
+          "denoising_peak_bytes": 34450119680,
+          "denoising_reserved_peak_bytes": 36800823296
+        },
+        {
+          "rank": 2,
+          "loading_peak_bytes": 48496871936,
+          "before_denoising_bytes": 28736063488,
+          "after_offload_bytes": 161283584,
+          "denoising_peak_bytes": 34450119680,
+          "denoising_reserved_peak_bytes": 36800823296
+        },
+        {
+          "rank": 3,
+          "loading_peak_bytes": 48496871936,
+          "before_denoising_bytes": 28736063488,
+          "after_offload_bytes": 161283584,
+          "denoising_peak_bytes": 34450120192,
+          "denoising_reserved_peak_bytes": 36884709376
+        },
+        {
+          "rank": 4,
+          "loading_peak_bytes": 48496871936,
+          "before_denoising_bytes": 28736063488,
+          "after_offload_bytes": 161283584,
+          "denoising_peak_bytes": 34450120192,
+          "denoising_reserved_peak_bytes": 36863737856
+        },
+        {
+          "rank": 5,
+          "loading_peak_bytes": 48496871936,
+          "before_denoising_bytes": 28736063488,
+          "after_offload_bytes": 161283584,
+          "denoising_peak_bytes": 34450119680,
+          "denoising_reserved_peak_bytes": 36800823296
+        },
+        {
+          "rank": 6,
+          "loading_peak_bytes": 46855235584,
+          "before_denoising_bytes": 46855235584,
+          "after_offload_bytes": 161283584,
+          "denoising_peak_bytes": 52393550336,
+          "denoising_reserved_peak_bytes": 54920216576
+        },
+        {
+          "rank": 7,
+          "loading_peak_bytes": 46855235584,
+          "before_denoising_bytes": 46855235584,
+          "after_offload_bytes": 161283584,
+          "denoising_peak_bytes": 52393550336,
+          "denoising_reserved_peak_bytes": 54983131136
+        }
+      ],
+      "max_memory_bytes": {
+        "loading_peak_bytes": 48496871936,
+        "before_denoising_bytes": 46855235584,
+        "after_offload_bytes": 161283584,
+        "denoising_peak_bytes": 52393550336,
+        "denoising_reserved_peak_bytes": 54983131136
+      },
+      "host_log_created_utc": "2026-12-05T08:18:50+00:00",
+      "host_run_ended_utc": "2026-12-05T08:19:48.640894+00:00",
+      "returncode": 0,
+      "forwards": [
+        {
+          "step": 1,
+          "started_utc_rank0": "2026-12-05T08:19:23.331043+00:00",
+          "ended_utc_rank0": "2026-12-05T08:19:30.005401+00:00",
+          "seconds": 6.674325187690556
+        },
+        {
+          "step": 2,
+          "started_utc_rank0": "2026-12-05T08:19:30.035671+00:00",
+          "ended_utc_rank0": "2026-12-05T08:19:35.223757+00:00",
+          "seconds": 5.188065652735531
+        },
+        {
+          "step": 3,
+          "started_utc_rank0": "2026-12-05T08:19:35.244494+00:00",
+          "ended_utc_rank0": "2026-12-05T08:19:40.430523+00:00",
+          "seconds": 5.186007810756564
+        }
+      ],
+      "full_latents_vs_resident": null
+    },
+    {
+      "mode": "trim-padding",
+      "step_seconds": [
+        6.6882547764107585,
+        5.185046890750527,
+        5.184843495488167
+      ],
+      "warm_mean_seconds": 5.184945193119347,
+      "rank_memory_bytes": [
+        {
+          "rank": 0,
+          "loading_peak_bytes": 48496871936,
+          "before_denoising_bytes": 28736063488,
+          "after_offload_bytes": 161283584,
+          "denoising_peak_bytes": 34450119680,
+          "denoising_reserved_peak_bytes": 36800823296
+        },
+        {
+          "rank": 1,
+          "loading_peak_bytes": 48496871936,
+          "before_denoising_bytes": 28736063488,
+          "after_offload_bytes": 161283584,
+          "denoising_peak_bytes": 34450119680,
+          "denoising_reserved_peak_bytes": 36800823296
+        },
+        {
+          "rank": 2,
+          "loading_peak_bytes": 48496871936,
+          "before_denoising_bytes": 28736063488,
+          "after_offload_bytes": 161283584,
+          "denoising_peak_bytes": 34450119680,
+          "denoising_reserved_peak_bytes": 36800823296
+        },
+        {
+          "rank": 3,
+          "loading_peak_bytes": 48496871936,
+          "before_denoising_bytes": 28736063488,
+          "after_offload_bytes": 161283584,
+          "denoising_peak_bytes": 34450120192,
+          "denoising_reserved_peak_bytes": 36884709376
+        },
+        {
+          "rank": 4,
+          "loading_peak_bytes": 48496871936,
+          "before_denoising_bytes": 28736063488,
+          "after_offload_bytes": 161283584,
+          "denoising_peak_bytes": 34450120192,
+          "denoising_reserved_peak_bytes": 36863737856
+        },
+        {
+          "rank": 5,
+          "loading_peak_bytes": 48496871936,
+          "before_denoising_bytes": 28736063488,
+          "after_offload_bytes": 161283584,
+          "denoising_peak_bytes": 34450119680,
+          "denoising_reserved_peak_bytes": 36800823296
+        },
+        {
+          "rank": 6,
+          "loading_peak_bytes": 10616449024,
+          "before_denoising_bytes": 10616449024,
+          "after_offload_bytes": 161283584,
+          "denoising_peak_bytes": 16154763776,
+          "denoising_reserved_peak_bytes": 18681430016
+        },
+        {
+          "rank": 7,
+          "loading_peak_bytes": 10616449024,
+          "before_denoising_bytes": 10616449024,
+          "after_offload_bytes": 161283584,
+          "denoising_peak_bytes": 16154763776,
+          "denoising_reserved_peak_bytes": 18744344576
+        }
+      ],
+      "max_memory_bytes": {
+        "loading_peak_bytes": 48496871936,
+        "before_denoising_bytes": 28736063488,
+        "after_offload_bytes": 161283584,
+        "denoising_peak_bytes": 34450120192,
+        "denoising_reserved_peak_bytes": 36884709376
+      },
+      "host_log_created_utc": "2026-12-05T08:22:42+00:00",
+      "host_run_ended_utc": "2026-12-05T08:23:33.939662+00:00",
+      "returncode": 0,
+      "forwards": [
+        {
+          "step": 1,
+          "started_utc_rank0": "2026-12-05T08:23:10.246190+00:00",
+          "ended_utc_rank0": "2026-12-05T08:23:16.934480+00:00",
+          "seconds": 6.6882547764107585
+        },
+        {
+          "step": 2,
+          "started_utc_rank0": "2026-12-05T08:23:16.964180+00:00",
+          "ended_utc_rank0": "2026-12-05T08:23:22.149249+00:00",
+          "seconds": 5.185046890750527
+        },
+        {
+          "step": 3,
+          "started_utc_rank0": "2026-12-05T08:23:22.170200+00:00",
+          "ended_utc_rank0": "2026-12-05T08:23:27.354690+00:00",
+          "seconds": 5.184843495488167
+        }
+      ],
+      "full_latents_vs_resident": {
+        "video": {
+          "count": 2752512,
+          "finite": true,
+          "rel_l2": 0.0,
+          "cos": 0.999999999999581,
+          "max_abs": 0.0,
+          "bitwise": true
+        },
+        "audio": {
+          "count": 16000,
+          "finite": true,
+          "rel_l2": 0.0,
+          "cos": 0.9999999999999983,
+          "max_abs": 0.0,
+          "bitwise": true
+        }
+      }
+    },
+    {
+      "mode": "prefetch",
+      "step_seconds": [
+        7.860552161931992,
+        6.329059204086661,
+        6.319864488206804
+      ],
+      "warm_mean_seconds": 6.324461846146733,
+      "rank_memory_bytes": [
+        {
+          "rank": 0,
+          "loading_peak_bytes": 10616449024,
+          "before_denoising_bytes": 10616449024,
+          "after_offload_bytes": 161283584,
+          "denoising_peak_bytes": 17337150464,
+          "denoising_reserved_peak_bytes": 19352518656
+        },
+        {
+          "rank": 1,
+          "loading_peak_bytes": 10616449024,
+          "before_denoising_bytes": 10616449024,
+          "after_offload_bytes": 161283584,
+          "denoising_peak_bytes": 17337150464,
+          "denoising_reserved_peak_bytes": 19352518656
+        },
+        {
+          "rank": 2,
+          "loading_peak_bytes": 10616449024,
+          "before_denoising_bytes": 10616449024,
+          "after_offload_bytes": 161283584,
+          "denoising_peak_bytes": 17337150464,
+          "denoising_reserved_peak_bytes": 19352518656
+        },
+        {
+          "rank": 3,
+          "loading_peak_bytes": 10616449024,
+          "before_denoising_bytes": 10616449024,
+          "after_offload_bytes": 161283584,
+          "denoising_peak_bytes": 17337150976,
+          "denoising_reserved_peak_bytes": 19436404736
+        },
+        {
+          "rank": 4,
+          "loading_peak_bytes": 10616449024,
+          "before_denoising_bytes": 10616449024,
+          "after_offload_bytes": 161283584,
+          "denoising_peak_bytes": 17337150976,
+          "denoising_reserved_peak_bytes": 18765316096
+        },
+        {
+          "rank": 5,
+          "loading_peak_bytes": 10616449024,
+          "before_denoising_bytes": 10616449024,
+          "after_offload_bytes": 161283584,
+          "denoising_peak_bytes": 17337150464,
+          "denoising_reserved_peak_bytes": 18681430016
+        },
+        {
+          "rank": 6,
+          "loading_peak_bytes": 10616449024,
+          "before_denoising_bytes": 10616449024,
+          "after_offload_bytes": 161283584,
+          "denoising_peak_bytes": 16154763776,
+          "denoising_reserved_peak_bytes": 18681430016
+        },
+        {
+          "rank": 7,
+          "loading_peak_bytes": 10616449024,
+          "before_denoising_bytes": 10616449024,
+          "after_offload_bytes": 161283584,
+          "denoising_peak_bytes": 16154763776,
+          "denoising_reserved_peak_bytes": 18744344576
+        }
+      ],
+      "max_memory_bytes": {
+        "loading_peak_bytes": 10616449024,
+        "before_denoising_bytes": 10616449024,
+        "after_offload_bytes": 161283584,
+        "denoising_peak_bytes": 17337150976,
+        "denoising_reserved_peak_bytes": 19436404736
+      },
+      "host_log_created_utc": "2026-12-05T08:19:56+00:00",
+      "host_run_ended_utc": "2026-12-05T08:20:49.125304+00:00",
+      "returncode": 0,
+      "forwards": [
+        {
+          "step": 1,
+          "started_utc_rank0": "2026-12-05T08:20:22.880317+00:00",
+          "ended_utc_rank0": "2026-12-05T08:20:30.740898+00:00",
+          "seconds": 7.860552161931992
+        },
+        {
+          "step": 2,
+          "started_utc_rank0": "2026-12-05T08:20:30.764368+00:00",
+          "ended_utc_rank0": "2026-12-05T08:20:37.093443+00:00",
+          "seconds": 6.329059204086661
+        },
+        {
+          "step": 3,
+          "started_utc_rank0": "2026-12-05T08:20:37.114823+00:00",
+          "ended_utc_rank0": "2026-12-05T08:20:43.434702+00:00",
+          "seconds": 6.319864488206804
+        }
+      ],
+      "full_latents_vs_resident": {
+        "video": {
+          "count": 2752512,
+          "finite": true,
+          "rel_l2": 0.0,
+          "cos": 0.999999999999581,
+          "max_abs": 0.0,
+          "bitwise": true
+        },
+        "audio": {
+          "count": 16000,
+          "finite": true,
+          "rel_l2": 0.0,
+          "cos": 0.9999999999999983,
+          "max_abs": 0.0,
+          "bitwise": true
+        }
+      }
+    },
+    {
+      "mode": "prefetch-repeat",
+      "step_seconds": [
+        8.133094195276499,
+        6.631067486479878,
+        6.546957953833044
+      ],
+      "warm_mean_seconds": 6.589012720156461,
+      "rank_memory_bytes": [
+        {
+          "rank": 0,
+          "loading_peak_bytes": 10616449024,
+          "before_denoising_bytes": 10616449024,
+          "after_offload_bytes": 161283584,
+          "denoising_peak_bytes": 17337150464,
+          "denoising_reserved_peak_bytes": 19352518656
+        },
+        {
+          "rank": 1,
+          "loading_peak_bytes": 10616449024,
+          "before_denoising_bytes": 10616449024,
+          "after_offload_bytes": 161283584,
+          "denoising_peak_bytes": 17337150464,
+          "denoising_reserved_peak_bytes": 19352518656
+        },
+        {
+          "rank": 2,
+          "loading_peak_bytes": 10616449024,
+          "before_denoising_bytes": 10616449024,
+          "after_offload_bytes": 161283584,
+          "denoising_peak_bytes": 17337150464,
+          "denoising_reserved_peak_bytes": 19352518656
+        },
+        {
+          "rank": 3,
+          "loading_peak_bytes": 10616449024,
+          "before_denoising_bytes": 10616449024,
+          "after_offload_bytes": 161283584,
+          "denoising_peak_bytes": 17337150976,
+          "denoising_reserved_peak_bytes": 19436404736
+        },
+        {
+          "rank": 4,
+          "loading_peak_bytes": 10616449024,
+          "before_denoising_bytes": 10616449024,
+          "after_offload_bytes": 161283584,
+          "denoising_peak_bytes": 17337150976,
+          "denoising_reserved_peak_bytes": 18765316096
+        },
+        {
+          "rank": 5,
+          "loading_peak_bytes": 10616449024,
+          "before_denoising_bytes": 10616449024,
+          "after_offload_bytes": 161283584,
+          "denoising_peak_bytes": 17337150464,
+          "denoising_reserved_peak_bytes": 18681430016
+        },
+        {
+          "rank": 6,
+          "loading_peak_bytes": 10616449024,
+          "before_denoising_bytes": 10616449024,
+          "after_offload_bytes": 161283584,
+          "denoising_peak_bytes": 16154763776,
+          "denoising_reserved_peak_bytes": 18681430016
+        },
+        {
+          "rank": 7,
+          "loading_peak_bytes": 10616449024,
+          "before_denoising_bytes": 10616449024,
+          "after_offload_bytes": 161283584,
+          "denoising_peak_bytes": 16154763776,
+          "denoising_reserved_peak_bytes": 18744344576
+        }
+      ],
+      "max_memory_bytes": {
+        "loading_peak_bytes": 10616449024,
+        "before_denoising_bytes": 10616449024,
+        "after_offload_bytes": 161283584,
+        "denoising_peak_bytes": 17337150976,
+        "denoising_reserved_peak_bytes": 19436404736
+      },
+      "host_log_created_utc": "2026-12-05T08:23:33+00:00",
+      "host_run_ended_utc": "2026-12-05T08:24:27.242229+00:00",
+      "returncode": 0,
+      "forwards": [
+        {
+          "step": 1,
+          "started_utc_rank0": "2026-12-05T08:24:00.360235+00:00",
+          "ended_utc_rank0": "2026-12-05T08:24:08.492439+00:00",
+          "seconds": 8.133094195276499
+        },
+        {
+          "step": 2,
+          "started_utc_rank0": "2026-12-05T08:24:08.515865+00:00",
+          "ended_utc_rank0": "2026-12-05T08:24:15.146949+00:00",
+          "seconds": 6.631067486479878
+        },
+        {
+          "step": 3,
+          "started_utc_rank0": "2026-12-05T08:24:15.169396+00:00",
+          "ended_utc_rank0": "2026-12-05T08:24:21.716368+00:00",
+          "seconds": 6.546957953833044
+        }
+      ],
+      "full_latents_vs_resident": {
+        "video": {
+          "count": 2752512,
+          "finite": true,
+          "rel_l2": 0.0,
+          "cos": 0.999999999999581,
+          "max_abs": 0.0,
+          "bitwise": true
+        },
+        "audio": {
+          "count": 16000,
+          "finite": true,
+          "rel_l2": 0.0,
+          "cos": 0.9999999999999983,
+          "max_abs": 0.0,
+          "bitwise": true
+        }
+      }
+    }
+  ],
+  "ownership_test": {
+    "cases": [
+      "competing concurrent forward",
+      "same-thread nested invocation",
+      "retry after initialization and compute errors"
+    ],
+    "runtime": "PyTorch 2.8.0 test container, no CUDA required",
+    "host_log_created_utc": "2026-12-05T08:21:18+00:00",
+    "host_run_ended_utc": "2026-12-05T08:21:19.809097+00:00",
+    "returncode": 0
+  }
+}
