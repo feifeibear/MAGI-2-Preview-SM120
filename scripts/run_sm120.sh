@@ -3,7 +3,7 @@ set -euo pipefail
 
 usage() {
     cat <<'EOF'
-Usage: scripts/run_sm120.sh {baseline|latency|mfu|balanced|mixed4} [--prompt TEXT | --prompt-file FILE] [--output DIR]
+Usage: scripts/run_sm120.sh {baseline|latency|mfu|mfu-parallel|balanced|mixed4} [--prompt TEXT | --prompt-file FILE] [--output DIR]
 
 Run one offline T2V request on eight local SM120 GPUs. The default prompt is
 assets/sample_000.txt. The result is output/<preset>/sample_000.mp4 under the
@@ -31,7 +31,7 @@ EOF
 
 case "${1:-}" in
     -h|--help) usage; exit 0 ;;
-    baseline|latency|mfu|balanced|mixed4) preset=$1; shift ;;
+    baseline|latency|mfu|mfu-parallel|balanced|mixed4) preset=$1; shift ;;
     *) usage >&2; exit 2 ;;
 esac
 
@@ -125,10 +125,13 @@ if [[ "$preset" == latency || "$preset" == balanced || "$preset" == mixed4 ]]; t
     export MAGI2_SM120_DENSE=fp8 MAGI2_SM120_MHC=bf16x2
 fi
 
-if [[ "$preset" == balanced || "$preset" == mixed4 ]]; then
+if [[ "$preset" == balanced || "$preset" == mixed4 || "$preset" == mfu-parallel ]]; then
     export MAGI2_TEXT_ENC_OFFLOAD_MODE=roundtrip
     export MAGI2_SM120_ULYSSES=4 MAGI2_SM120_RING_LAYOUT=cfg MAGI2_SM120_EP=replica4
     export MAGI2_SM120_STAGE_WEIGHTS=1 MAGI2_SM120_SHARED_OVERLAP=1 MAGI2_SM120_FUSE_QKV_EXCHANGE=1 MAGI2_SM120_REFINER_LONGEST_FIRST=1
+fi
+if [[ "$preset" == mfu-parallel ]]; then
+    export MAGI2_SM120_FIXED_COMBINE=1
 fi
 if [[ "$preset" == mixed4 ]]; then
     export MAGI2_SM120_MOE=nvfp4 MAGI2_SM120_ATTN_PROJ=int8-row

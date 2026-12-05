@@ -2,7 +2,7 @@
 
 **简体中文** · [English](README.en.md)
 
-面向 **8× NVIDIA RTX PRO 6000 Blackwell Server Edition（SM120）**。10 秒有声视频，完整 100+5 步，最快实测为 **329.87 秒**（`balanced` · FP8 MoE），相对同机兼容 BF16 的 1158.25 秒加速 **3.51×**。热态预览最高按精度加权 MFU 为 **41.46%–41.69%**，目标为 80%。
+面向 **8× NVIDIA RTX PRO 6000 Blackwell Server Edition（SM120）**。10 秒有声视频，完整 100+5 步，模型就绪至写完 MP4 最快为 **329.87 秒**（`balanced` · FP8 MoE），相对同机兼容 BF16 的 1158.25 秒加速 **3.51×**。完整请求中，热态预览最高按精度加权 MFU 为 **41.46%–41.69%**，目标为 80%。
 
 ## 完整请求与官方实现对照
 
@@ -21,7 +21,19 @@
 
 官方仓库、模型卡和研究报告指定 Hopper 或介绍架构，均未给出该请求的官方耗时。上游 FA3 和默认 MoE tile 无法直接在 SM120 运行。同机 BF16 兼容基线保留上游权重、采样步数和 CP8/EP8，并采用 FA2 + learned sink、适配共享内存的 BF16 MoE tile，以及各组共用的 BF16 稀疏精炼 attention。 [SandAI GitHub](https://github.com/SandAI-org/MAGI-2-preview) · [Hugging Face](https://huggingface.co/sand-ai/MAGI-2-preview) · [SandAI Research](https://sand.ai/blog/magi-2-preview)
 
-成片质量（相对 BF16，单个样本）。`latency --text-encoder roundtrip` SSIM 0.8324, PCM cosine 0.7195. `balanced` · FP8 MoE SSIM 0.8400, PCM cosine 0.7909. `mixed4` · NVFP4 MoE / W8A8 SSIM 0.8391, PCM cosine 0.6727. [逐次测量](measurements/primary) · [已有成片与保真对照](docs/results.md)
+加权 MFU 用每种精度的有效 FLOPs 除以对应的稠密峰值，再将各项相加并除以八卡的实测卡秒。区间两端分别按 TF32、FP32 峰值核算少量 FP32 输入的算子。80% 目标沿用这一口径。 [MFU](docs/benchmark.md)
+
+### 成片质量
+
+逐帧比较同一提示词和随机种子的完整成片，参照为兼容 BF16。
+
+| 配置 | 视频 SSIM | 音频 PCM 余弦 |
+|---|---:|---:|
+| `latency --text-encoder roundtrip` | 0.8324 | 0.7195 |
+| `balanced` · FP8 MoE | 0.8400 | 0.7909 |
+| `mixed4` · NVFP4 MoE / W8A8 | 0.8391 | 0.6727 |
+
+[逐次测量](measurements/primary) · [完整请求各阶段耗时](docs/results.md)
 
 ## 各项优化贡献
 
@@ -36,6 +48,20 @@
 | 双 BF16 mHC 投影 | 2.350 | 0.079 s | 1.83× |
 
 完整请求另有阶段计时。第一组量化和通信优化使 100 步预览从 434.34 降至 249.75 秒；加入双 BF16 mHC 后为 242.44 秒。分块 VAE 使音视频后处理从 523.42 降至 24.72 秒，节省 498.70 秒。同一行内同时启用的开关只报告组合收益。两个实验的计时边界不同。[三步逐步数据](measurements/primary/preview_ablation.json) · [完整请求和质量](docs/results.md)
+
+### 目标八卡上的并行与融合
+
+以下每行只新增一个开关。固定真实权重、合成文本 embedding、Sage2、FP8 专家、八卡和专家累加顺序。每步取八卡最慢前向，报告三步中的后两步。误差比较相邻两行在第三步后的完整视频和音频 latent。
+
+| 新增选项 | 热预览 s/步 | 节省 ms/步 | 三步后的视频 / 音频 |
+|---|---:|---:|---|
+| U8、单组 EP8 | 2.3455 | — | 参照 |
+| 融合 QKV 排布、编码与解包 | 2.2990 | 46.5 | 逐位相同 |
+| U4×R2，按 CFG 切分 | 2.1938 | 105.3 | relative L2 23.52% / 47.99% |
+| 两组 EP4 专家副本 | 2.0245 | 169.3 | 逐位相同 |
+| 共享专家与路由通信、计算重叠 | 1.9756 | 48.9 | 逐位相同 |
+
+合计节省 369.9 ms/步。Sage2 的量化分块随 attention 布局变化。另一组保留相同并行、使用 FA2 和 BF16 投影的三步诊断为 2.5893 s/步，加权 MFU 46.57%–46.82%。[逐卡计时与误差](measurements/primary/transport_ablation.json) · [MFU 分项](measurements/primary/high_mfu_parallel.json)
 
 ### 量化和并行各自改变了什么
 
@@ -72,7 +98,7 @@ python -m pip install -r requirements.txt soundfile ninja wheel
 python -m pip install --no-build-isolation flash-attn==2.8.3
 ```
 
-`latency` 预设还使用 SageAttention 的 CUDA 内核。用相同的 Python 与 CUDA 环境构建实测版本。
+`latency`、`balanced` 和 `mixed4` 默认使用 Sage2 的 CUDA 内核。用相同的 Python 与 CUDA 环境构建实测版本。
 
 ```bash
 TORCH_CUDA_ARCH_LIST=12.0 python -m pip install --no-build-isolation \
@@ -93,6 +119,8 @@ bash scripts/run_sm120.sh balanced
 bash scripts/run_sm120.sh mfu
 ```
 
+已有挂载可直接使用。要从公开模型库准备一份本地副本（约 307 GB），可运行 `hf download sand-ai/MAGI-2-preview --local-dir ckpt`，并设置 `export MAGI2_CKPT_ROOT="$PWD/ckpt"`。
+
 可用 `--prompt` 或 `--prompt-file` 更换输入，用 `--output` 指定输出目录。查看某次原始测量的热态计算量和 MFU 可运行以下命令。
 
 ```bash
@@ -103,7 +131,9 @@ python bench/summarize.py measurements/primary/highfull_metrics.json
 
 `balanced` 使用 8 卡，attention 采用 Ulysses 4 × 2 并在负载允许时对齐 CFG 分支，MoE 采用两组 EP4 副本。共享专家与路由专家并行执行。QKV 的排布、FP8 编码及接收端解包分别融合，refiner 先调度遍历键最多的 query tile。GPU 文本编码使用阶段间 CPU 卸载。
 
-`mixed4` 在此基础上将 routed MoE 的 gate/up/down 改为原生 NVFP4 **W4A4**。每 16 个元素共享一个 E4M3 缩放因子，router 和 top-k 保留 FP32。Attention 的 QKV 和输出投影为 INT8 W8A8；Sage2 的 QK 为 INT8、PV 为 FP8。也可通过 `--attention int8-qk-pv` 将两次 attention 矩阵乘都设为 INT8。量化仅影响预览模型，精炼模型继续使用 BF16。下列命令使用 CUDA 12.8 和 CUTLASS v4.1.0 编译原生库。
+`mfu-parallel` 使用相同的八卡并行和共享专家重叠，预览 attention 核心与投影采用 BF16，专家采用 FP8，mHC 使用 FP32 输入。运行 `bash scripts/run_sm120.sh mfu-parallel` 可复现这一精度配置。
+
+`mixed4` 在 `balanced` 的并行配置上将 routed MoE 的 gate/up/down 改为原生 NVFP4 **W4A4**。每 16 个元素共享一个 E4M3 块尺度。每个专家的 gate/up 和 down 各有一个 FP32 全局权重尺度，router 和 top-k 保留 FP32。Attention 的 QKV 和输出投影为 INT8 W8A8；Sage2 的 QK 为 INT8、PV 为 FP8。也可通过 `--attention int8-qk-pv` 将 QK 和 PV 两次矩阵乘的操作数都设为 INT8，softmax 归一化与 learned sink 修正使用 FP32。量化仅影响预览模型，精炼模型继续使用 BF16。下列命令使用 CUDA 12.8 和 CUTLASS v4.1.0 编译原生库。
 
 ```bash
 git clone --depth 1 --branch v4.1.0 https://github.com/NVIDIA/cutlass.git
@@ -116,8 +146,10 @@ bash scripts/run_sm120.sh mixed4
 可独立更换 MoE、投影、attention 内核、Ulysses 组大小、EP/TP、通信流水和文本编码位置。例如使用 FP8 专家、W8A8 投影与 BF16 attention 核心，或比较 EP4×TP2 的显存取舍。全部开关见 `bash scripts/run_sm120.sh --help`。
 
 ```bash
-bash scripts/run_sm120.sh balanced --moe fp8 --attn-proj int8-row --attention fa2
-bash scripts/run_sm120.sh balanced --ep ep4-tp2
+bash scripts/run_sm120.sh balanced --attn-proj int8-row --fixed-combine 1 --output output/fp8-w8a8
+bash scripts/run_sm120.sh mixed4 --attention int8-qk-pv --output output/nvfp4-int8-core
+bash scripts/run_sm120.sh balanced --moe fp8 --attn-proj int8-row --attention fa2 --output output/fp8-fa2
+bash scripts/run_sm120.sh balanced --ep ep4-tp2 --output output/ep4-tp2
 ```
 
 ## 来源

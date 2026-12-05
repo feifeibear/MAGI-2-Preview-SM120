@@ -2,7 +2,7 @@
 
 [简体中文](README.md) · **English**
 
-MAGI-2 Preview on **8× NVIDIA RTX PRO 6000 Blackwell Server Edition GPUs (SM120)**. The fastest full 100+5-step run generated a 10-second video with audio in **329.87 s** (`balanced` · FP8 MoE), **down from a 1158.25 s BF16 baseline** for a **3.51× speedup**. The highest precision-weighted warm preview MFU was **41.46%–41.69%** against an 80% target.
+MAGI-2 Preview on **8× NVIDIA RTX PRO 6000 Blackwell Server Edition GPUs (SM120)**. The fastest full 100+5-step run took **329.87 s** from model ready to saving a 10-second video with audio (`balanced` · FP8 MoE), down from **1158.25 s** for BF16, a **3.51× speedup**. Across full requests the highest precision-weighted warm preview MFU was **41.46%–41.69%** against an 80% target.
 
 ## Full requests and the official release
 
@@ -21,7 +21,19 @@ One request per configuration with the same public prompt, seed 42, 100 preview 
 
 SandAI’s repository, model card and research report provide the Hopper requirements and architecture details without a time for this request. The original FA3 and default MoE tile cannot run on SM120. The same-machine BF16 control keeps the upstream weights, sampler and CP8/EP8 layout, using FA2 with learned sinks, a BF16 MoE tile that fits SM120 shared memory, and the BF16 sparse refiner used in all runs. [SandAI GitHub](https://github.com/SandAI-org/MAGI-2-preview) · [Hugging Face](https://huggingface.co/sand-ai/MAGI-2-preview) · [SandAI Research](https://sand.ai/blog/magi-2-preview)
 
-Full-clip quality against BF16 (one sample). `latency --text-encoder roundtrip` SSIM 0.8324, PCM cosine 0.7195. `balanced` · FP8 MoE SSIM 0.8400, PCM cosine 0.7909. `mixed4` · NVFP4 MoE / W8A8 SSIM 0.8391, PCM cosine 0.6727. [Raw runs](measurements/primary) · [Earlier video and fidelity results](docs/results.md)
+For weighted MFU, divide useful FLOPs at each precision by its dense peak, sum the ideal GPU-seconds and divide by measured GPU-seconds across the eight GPUs. The range reflects the TF32 and FP32 peak assumptions for operations with FP32 inputs. The 80% target uses the same definition. [MFU](docs/benchmark.md)
+
+### Output quality
+
+Each row compares the full clip to the BF16 control for the same prompt and seed.
+
+| Configuration | Video SSIM | Audio PCM cosine |
+|---|---:|---:|
+| `latency --text-encoder roundtrip` | 0.8324 | 0.7195 |
+| `balanced` · FP8 MoE | 0.8400 | 0.7909 |
+| `mixed4` · NVFP4 MoE / W8A8 | 0.8391 | 0.6727 |
+
+[Raw runs](measurements/primary) · [Full-request stage timings](docs/results.md)
 
 ## Contribution of each optimization
 
@@ -36,6 +48,20 @@ Each run on the target server used the full 40-layer preview model, real weights
 | Two-term BF16 mHC projections | 2.350 | 0.079 s | 1.83× |
 
 In complete requests, the quantized DiT and communication changes brought the 100-step preview stage from 434.34 to 249.75 seconds. Adding two-term BF16 mHC brought it to 242.44 seconds. The time-tiled VAE reduced audio/video postprocessing from 523.42 to 24.72 seconds, saving 498.70 seconds. Changes tested together have one combined contribution. The full-request and three-step trials use different timing boundaries. [Raw step timings](measurements/primary/preview_ablation.json) · [Full requests and quality](docs/results.md)
+
+### Parallelism and fusion on the target GPUs
+
+Each row adds one change. All five runs used the same checkpoint, synthetic text embeddings, Sage2, FP8 experts, eight GPUs and fixed expert reduction order. The table averages the last two of three steps, using the slowest rank per forward. Latent comparisons cover every video and audio element after step three and use the preceding row as the reference.
+
+| Added option | Warm s/step | Saved ms/step | Final video / audio |
+|---|---:|---:|---|
+| U8, one EP8 group | 2.3455 | — | Reference |
+| Fuse QKV layout, packing and unpacking | 2.2990 | 46.5 | Bit-identical |
+| U4×R2, CFG-aligned partition | 2.1938 | 105.3 | relative L2 23.52% / 47.99% |
+| Two EP4 expert replicas | 2.0245 | 169.3 | Bit-identical |
+| Overlap shared experts with routing and expert compute | 1.9756 | 48.9 | Bit-identical |
+
+Together these changes saved 369.9 ms/step. The attention layout changes the quantization blocks used by Sage2. A separate three-step run kept this parallel layout and used FA2 with BF16 projections, reaching 2.5893 s/step and 46.57%–46.82% weighted MFU. [Per-rank times and error](measurements/primary/transport_ablation.json) · [MFU breakdown](measurements/primary/high_mfu_parallel.json)
 
 ### Isolating quantization and parallelism
 
@@ -72,7 +98,7 @@ python -m pip install -r requirements.txt soundfile ninja wheel
 python -m pip install --no-build-isolation flash-attn==2.8.3
 ```
 
-The `latency` preset also uses SageAttention CUDA kernels. Build the benchmarked revision in the same Python and CUDA environment.
+The `latency`, `balanced` and `mixed4` presets use Sage2 CUDA kernels by default. Build the benchmarked revision in the same Python and CUDA environment.
 
 ```bash
 TORCH_CUDA_ARCH_LIST=12.0 python -m pip install --no-build-isolation \
@@ -93,6 +119,8 @@ bash scripts/run_sm120.sh balanced
 bash scripts/run_sm120.sh mfu
 ```
 
+For a fresh local checkpoint (roughly 307 GB), run `hf download sand-ai/MAGI-2-preview --local-dir ckpt` and set `export MAGI2_CKPT_ROOT="$PWD/ckpt"`. A mounted copy works directly.
+
 Use `--prompt` or `--prompt-file` to change the input and `--output` to select an output directory. To inspect steady-state compute throughput and MFU from a recorded run, use the benchmark summary script.
 
 ```bash
@@ -103,7 +131,9 @@ python bench/summarize.py measurements/primary/highfull_metrics.json
 
 `balanced` uses eight GPUs, Ulysses 4 × 2 with CFG-aligned attention where sequence lengths permit, and two EP4 replicas. The shared experts run concurrently with the routed branch. QKV dispatch fuses the layout transform with FP8 packing and writes contiguous outputs while unpacking. The refiner schedules the longest key traversals first. The text encoder runs on GPU and returns to CPU between stages.
 
-`mixed4` additionally uses native NVFP4 **W4A4** for the routed gate, up and down projections. A group of 16 elements shares an E4M3 scale. Routing and top-k scores remain FP32. The attention QKV and output projections use INT8 W8A8. Sage2 uses INT8 for QK and FP8 for PV. Pass `--attention int8-qk-pv` for INT8 operands in both attention matrix products. These quantization options apply to the preview model. Refiner attention runs in BF16. Build the native library with CUDA 12.8 and CUTLASS v4.1.0.
+`mfu-parallel` uses the same eight-GPU layout and shared-expert overlap with BF16 preview attention and projections, FP8 experts and FP32 mHC inputs. Run `bash scripts/run_sm120.sh mfu-parallel` to select it.
+
+`mixed4` keeps the parallel layout of `balanced` and uses native NVFP4 **W4A4** for the routed gate, up and down projections. Each group of 16 elements shares an E4M3 scale. Each expert also has one global FP32 weight scale for the packed gate/up weights and one for down. Routing and top-k scores remain FP32. The attention QKV and output projections use INT8 W8A8. Sage2 uses INT8 for QK and FP8 for PV. Pass `--attention int8-qk-pv` for INT8 operands in both attention matrix products with FP32 softmax normalization and learned-sink correction. These quantization options apply to the preview model. Refiner attention runs in BF16. Build the native library with CUDA 12.8 and CUTLASS v4.1.0.
 
 ```bash
 git clone --depth 1 --branch v4.1.0 https://github.com/NVIDIA/cutlass.git
@@ -116,8 +146,10 @@ bash scripts/run_sm120.sh mixed4
 Change the expert format, projection precision, attention core, Ulysses group size, expert layout, communication pipeline or text placement independently. For example, run FP8 experts with W8A8 projections and a BF16 attention core, or try EP4×TP2 to reduce expert weight residency. See `bash scripts/run_sm120.sh --help` for the supported options.
 
 ```bash
-bash scripts/run_sm120.sh balanced --moe fp8 --attn-proj int8-row --attention fa2
-bash scripts/run_sm120.sh balanced --ep ep4-tp2
+bash scripts/run_sm120.sh balanced --attn-proj int8-row --fixed-combine 1 --output output/fp8-w8a8
+bash scripts/run_sm120.sh mixed4 --attention int8-qk-pv --output output/nvfp4-int8-core
+bash scripts/run_sm120.sh balanced --moe fp8 --attn-proj int8-row --attention fa2 --output output/fp8-fa2
+bash scripts/run_sm120.sh balanced --ep ep4-tp2 --output output/ep4-tp2
 ```
 
 ## Source and license

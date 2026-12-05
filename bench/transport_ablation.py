@@ -11,6 +11,7 @@ schedulers. The per-step timer covers the preview model forward on each rank.
 import argparse
 from contextlib import ExitStack
 from dataclasses import fields
+from datetime import datetime, timezone
 from functools import wraps
 import json
 import os
@@ -66,6 +67,10 @@ def inputs(evaluation, device):
     )
 
 
+def utc_now():
+    return datetime.now(timezone.utc).isoformat()
+
+
 def differences(candidate, reference):
     import torch
 
@@ -74,15 +79,24 @@ def differences(candidate, reference):
         x, y = candidate[kind], reference[kind]
         if x.shape != y.shape or x.dtype != y.dtype:
             raise ValueError(f"Different shape or dtype for {kind}")
-        delta = x.float() - y.float()
+        a, b = x.double().flatten(), y.double().flatten()
+        delta = a - b
+        equal = torch.equal(x.view(torch.uint8), y.view(torch.uint8))
+        x_norm, y_norm = a.norm(), b.norm()
+        norm_product = x_norm * y_norm
+        if norm_product == 0:
+            cosine = 0.0
+        elif equal:
+            cosine = 1.0
+        else:
+            cosine = (a.dot(b) / norm_product).clamp(-1, 1).item()
         result[kind] = {
             "elements": x.numel(),
-            "bitwise_equal": torch.equal(x.view(torch.uint8), y.view(torch.uint8)),
-            "relative_l2": (delta.norm() / y.float().norm().clamp_min(1e-12)).item(),
+            "bitwise_equal": equal,
+            "relative_l2": (delta.norm() / y_norm.clamp_min(1e-12)).item(),
             "max_abs": delta.abs().max().item(),
-            "cosine": torch.nn.functional.cosine_similarity(
-                x.float().flatten(), y.float().flatten(), dim=0
-            ).item(),
+            "cosine": cosine,
+            "cosine_evaluation": "FP64 dot/norm; identical nonzero tensors have cosine one",
         }
     return result
 
@@ -128,6 +142,7 @@ def run_arm(model, cfg, device, arm, args):
     from inference.pipeline.sampler import Magi2PreviewSampler
     from preview_mfu import useful_flops
 
+    arm_started = utc_now()
     name, layout, fused, ulysses, overlap = arm
     high_mfu = arm == HIGH_MFU
     os.environ.update(
@@ -287,6 +302,11 @@ def run_arm(model, cfg, device, arm, args):
             if not prev:
                 torch.save(latents, anchor_file)
             torch.save(latents, previous_file)
+        row["observed_wall_clock"] = {
+            "arm_start_utc": arm_started,
+            "arm_metrics_ready_utc": utc_now(),
+            "boundary": "rank 0 arm entry before fixture creation to completed quality evaluation",
+        }
         (args.output / f"{name}.json").write_text(
             json.dumps(row, indent=2, allow_nan=False) + "\n"
         )
@@ -381,6 +401,7 @@ def launch(args):
         workers = ["active", "replica4"]
         if args.high_mfu:
             workers.append("high-mfu")
+        timeline = []
         for layout in workers:
             env["MAGI2_SM120_EP"] = "replica4" if layout == "high-mfu" else layout
             if layout == "high-mfu":
@@ -404,7 +425,34 @@ def launch(args):
                 "--state",
                 state,
             ]
-            subprocess.run(cmd, env=env, cwd=ROOT, check=True)
+            worker_start = utc_now()
+            proc = subprocess.run(cmd, env=env, cwd=ROOT, check=False)
+            worker_end = utc_now()
+            selected = (
+                [HIGH_MFU]
+                if layout == "high-mfu"
+                else [a for a in ARMS if a[1] == layout]
+            )
+            written = {}
+            for arm in selected:
+                f = args.output / f"{arm[0]}.json"
+                if f.is_file():
+                    written[arm[0]] = datetime.fromtimestamp(
+                        f.stat().st_mtime, timezone.utc
+                    ).isoformat()
+            timeline.append(
+                dict(
+                    group=layout,
+                    torchrun_started_utc=worker_start,
+                    torchrun_exited_utc=worker_end,
+                    returncode=proc.returncode,
+                    arm_result_written_utc=written,
+                )
+            )
+            (args.output / "timeline.json").write_text(
+                json.dumps(timeline, indent=2) + "\n"
+            )
+            proc.check_returncode()
     rows = [json.loads((args.output / f"{arm[0]}.json").read_text()) for arm in ARMS]
     for i, row in enumerate(rows):
         row["speedup_vs_previous"] = (

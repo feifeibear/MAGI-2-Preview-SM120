@@ -1,0 +1,237 @@
+{
+  "arm": "independent_high_mfu",
+  "previous_arm": null,
+  "world": 8,
+  "cp": 8,
+  "ep": 4,
+  "layout": "replica4",
+  "ulysses": 4,
+  "ring_layout": "cfg",
+  "fused_qkv_exchange": true,
+  "shared_overlap": true,
+  "real_checkpoint": true,
+  "conditioning": "seeded Gaussian embeddings",
+  "seed": 42,
+  "preview_layers": 40,
+  "branches": [
+    {
+      "video": 57344,
+      "audio": 250,
+      "text": 2014
+    },
+    {
+      "video": 57344,
+      "audio": 250,
+      "text": 429
+    }
+  ],
+  "fixed_combine": true,
+  "precision": {
+    "moe": "fp8",
+    "qkv_and_split": "bf16",
+    "out_projection": "bf16",
+    "attention": "fa2",
+    "mhc": "fp32_operands"
+  },
+  "timing_boundary": "all ranks synchronize and barrier before each model forward; stop after local device synchronization",
+  "step_seconds_max_rank": [
+    3.8866706918925047,
+    2.597796460846439,
+    2.580862543080002
+  ],
+  "warm_step_seconds": 2.5893295019632205,
+  "warm_useful_tflops_per_gpu": 231.72540417688822,
+  "rank_measurements": [
+    {
+      "rank": 0,
+      "observed_warmup_calls": {
+        "fused_qkv": 40,
+        "cfg_attention": 40,
+        "shared_on_secondary_stream": 36
+      },
+      "step_seconds": [
+        3.88667049119249,
+        2.597770341206342,
+        2.580862543080002
+      ],
+      "peak_allocated_bytes": 43270128128,
+      "peak_reserved_bytes": 47232057344
+    },
+    {
+      "rank": 1,
+      "observed_warmup_calls": {
+        "fused_qkv": 40,
+        "cfg_attention": 40,
+        "shared_on_secondary_stream": 36
+      },
+      "step_seconds": [
+        3.8865957320667803,
+        2.597698752069846,
+        2.58078674483113
+      ],
+      "peak_allocated_bytes": 43270128128,
+      "peak_reserved_bytes": 47232057344
+    },
+    {
+      "rank": 2,
+      "observed_warmup_calls": {
+        "fused_qkv": 40,
+        "cfg_attention": 40,
+        "shared_on_secondary_stream": 36
+      },
+      "step_seconds": [
+        3.8864833740517497,
+        2.597681102808565,
+        2.58072158601135
+      ],
+      "peak_allocated_bytes": 43270128128,
+      "peak_reserved_bytes": 47232057344
+    },
+    {
+      "rank": 3,
+      "observed_warmup_calls": {
+        "fused_qkv": 40,
+        "cfg_attention": 40,
+        "shared_on_secondary_stream": 36
+      },
+      "step_seconds": [
+        3.8863737650681287,
+        2.5976557831745595,
+        2.5805996670387685
+      ],
+      "peak_allocated_bytes": 43270128640,
+      "peak_reserved_bytes": 47318040576
+    },
+    {
+      "rank": 4,
+      "observed_warmup_calls": {
+        "fused_qkv": 40,
+        "cfg_attention": 40,
+        "shared_on_secondary_stream": 36
+      },
+      "step_seconds": [
+        3.886513592908159,
+        2.597796460846439,
+        2.5806942561175674
+      ],
+      "peak_allocated_bytes": 43253269504,
+      "peak_reserved_bytes": 47318040576
+    },
+    {
+      "rank": 5,
+      "observed_warmup_calls": {
+        "fused_qkv": 40,
+        "cfg_attention": 40,
+        "shared_on_secondary_stream": 36
+      },
+      "step_seconds": [
+        3.886535662924871,
+        2.5977250419091433,
+        2.580695495940745
+      ],
+      "peak_allocated_bytes": 43253268992,
+      "peak_reserved_bytes": 47232057344
+    },
+    {
+      "rank": 6,
+      "observed_warmup_calls": {
+        "fused_qkv": 40,
+        "cfg_attention": 40,
+        "shared_on_secondary_stream": 36
+      },
+      "step_seconds": [
+        3.8866706918925047,
+        2.5977569818496704,
+        2.5808477038517594
+      ],
+      "peak_allocated_bytes": 43253268992,
+      "peak_reserved_bytes": 47232057344
+    },
+    {
+      "rank": 7,
+      "observed_warmup_calls": {
+        "fused_qkv": 40,
+        "cfg_attention": 40,
+        "shared_on_secondary_stream": 36
+      },
+      "step_seconds": [
+        3.8866120129823685,
+        2.597686881897971,
+        2.5807735649868846
+      ],
+      "peak_allocated_bytes": 43253268992,
+      "peak_reserved_bytes": 47318040576
+    }
+  ],
+  "all_final_latents_finite": true,
+  "quality_vs_anchor": {
+    "video": {
+      "elements": 2752512,
+      "bitwise_equal": false,
+      "relative_l2": 0.24014845490455627,
+      "max_abs": 1.663678765296936,
+      "cosine": 0.9719659686088562,
+      "cosine_raw_fp32": 0.9719659686088562,
+      "cosine_evaluation": "Original FP32 estimate bounded to [-1, 1]; tensors were not retained after comparison"
+    },
+    "audio": {
+      "elements": 16000,
+      "bitwise_equal": false,
+      "relative_l2": 0.5068008303642273,
+      "max_abs": 3.166355609893799,
+      "cosine": 0.8681073188781738,
+      "cosine_raw_fp32": 0.8681073188781738,
+      "cosine_evaluation": "Original FP32 estimate bounded to [-1, 1]; tensors were not retained after comparison"
+    }
+  },
+  "quality_vs_previous": null,
+  "experiment": "independent precision-weighted MFU candidate",
+  "warm_precision_summary": {
+    "sample": 1,
+    "expected_steps": 3,
+    "observed_steps": 3,
+    "complete_for_requested_steps": true,
+    "warmup_steps_excluded": 1,
+    "timed_steps": 2,
+    "cards": 8,
+    "preview_forward_seconds": 5.178659003926441,
+    "flops_by_term": {
+      "attn_qkv_out_gate_bf16": 711855082045440,
+      "attn_qk_av_bf16": 6802422687006720,
+      "dense_swiglu_bf16": 142093490061312,
+      "moe_split_merge_bf16": 319710352637952,
+      "moe_two_shared_swiglu_bf16": 399637940797440,
+      "moe_router_fp32_operands": 13321264693248,
+      "mhc_phi_fp32_operands": 11101053911040,
+      "adapters_fp32_operands": 1159112687616,
+      "moe_routed_gate_up_down_fp8": 1198913822392320
+    },
+    "useful_matrix_flops": 9600214806233088,
+    "useful_tflops_per_gpu": 231.72540417688822,
+    "bf16_matrix_share": 0.8724512650603191,
+    "direct_bf16_matrix_share": 0.8724512650603191,
+    "dual_bf16_useful_matrix_share": 0.0,
+    "fp4_matrix_share": 0.0,
+    "fp8_matrix_share": 0.12488406213722496,
+    "int8_matrix_share": 0.0,
+    "reference_dense_bf16_tflops_per_gpu": 467.8,
+    "bf16_reference_mfu_percent": 49.53514411647888,
+    "bf16_only_contribution_percent": 43.216999149367226,
+    "assumed_peaks_tops_or_tflops_per_gpu": {
+      "BF16": 467.8,
+      "FP8": 935.6,
+      "INT8": 935.6,
+      "FP32": 120.0,
+      "TF32": 234.0
+    },
+    "weighted_mfu_percent_fp32_operands_at_tf32_peak": 46.573951243664744,
+    "weighted_mfu_percent_fp32_operands_at_fp32_peak": 46.824634475733475
+  },
+  "observed_wall_clock": {
+    "arm_result_written_utc": "2026-12-05T08:35:33.957000+00:00",
+    "arm_start_utc": null,
+    "arm_start_coverage": "The measured driver recorded each forward duration only; individual arm start timestamps are unavailable.",
+    "suite_run_directory_created_utc": "2026-12-05T08:29:47.890747+00:00",
+    "suite_completed_utc": "2026-12-05T08:35:38.758712+00:00"
+  }
+}

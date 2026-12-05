@@ -1,0 +1,1082 @@
+[
+  {
+    "arm": "anchor",
+    "previous_arm": null,
+    "world": 8,
+    "cp": 8,
+    "ep": 8,
+    "layout": "active",
+    "ulysses": 8,
+    "ring_layout": "ring",
+    "fused_qkv_exchange": false,
+    "shared_overlap": false,
+    "real_checkpoint": true,
+    "conditioning": "seeded Gaussian embeddings",
+    "seed": 42,
+    "preview_layers": 40,
+    "branches": [
+      {
+        "video": 57344,
+        "audio": 250,
+        "text": 2014
+      },
+      {
+        "video": 57344,
+        "audio": 250,
+        "text": 429
+      }
+    ],
+    "fixed_combine": true,
+    "precision": {
+      "moe": "fp8",
+      "qkv_and_split": "fp8_when_eligible",
+      "out_projection": "bf16",
+      "attention": "sage-int8-fp8",
+      "mhc": "bf16x2"
+    },
+    "timing_boundary": "all ranks synchronize and barrier before each model forward; stop after local device synchronization",
+    "step_seconds_max_rank": [
+      6.141164937987924,
+      2.3483589391689748,
+      2.342634703963995
+    ],
+    "warm_step_seconds": 2.345496821566485,
+    "warm_useful_tflops_per_gpu": 255.81506650213134,
+    "rank_measurements": [
+      {
+        "rank": 0,
+        "observed_warmup_calls": {
+          "fused_qkv": 0,
+          "cfg_attention": 0,
+          "shared_on_secondary_stream": 0
+        },
+        "step_seconds": [
+          6.140771850943565,
+          2.3483589391689748,
+          2.342634703963995
+        ],
+        "peak_allocated_bytes": 35908420608,
+        "peak_reserved_bytes": 38147194880
+      },
+      {
+        "rank": 1,
+        "observed_warmup_calls": {
+          "fused_qkv": 0,
+          "cfg_attention": 0,
+          "shared_on_secondary_stream": 0
+        },
+        "step_seconds": [
+          6.140736631117761,
+          2.3482846999540925,
+          2.3425574449356645
+        ],
+        "peak_allocated_bytes": 35908420608,
+        "peak_reserved_bytes": 38147194880
+      },
+      {
+        "rank": 2,
+        "observed_warmup_calls": {
+          "fused_qkv": 0,
+          "cfg_attention": 0,
+          "shared_on_secondary_stream": 0
+        },
+        "step_seconds": [
+          6.141021248884499,
+          2.348213589983061,
+          2.3424906451255083
+        ],
+        "peak_allocated_bytes": 35908420608,
+        "peak_reserved_bytes": 38147194880
+      },
+      {
+        "rank": 3,
+        "observed_warmup_calls": {
+          "fused_qkv": 0,
+          "cfg_attention": 0,
+          "shared_on_secondary_stream": 0
+        },
+        "step_seconds": [
+          6.14085454097949,
+          2.3480970710515976,
+          2.342371875885874
+        ],
+        "peak_allocated_bytes": 35908421120,
+        "peak_reserved_bytes": 38147194880
+      },
+      {
+        "rank": 4,
+        "observed_warmup_calls": {
+          "fused_qkv": 0,
+          "cfg_attention": 0,
+          "shared_on_secondary_stream": 0
+        },
+        "step_seconds": [
+          6.141164937987924,
+          2.3481935400050133,
+          2.342465325957164
+        ],
+        "peak_allocated_bytes": 35908421120,
+        "peak_reserved_bytes": 38147194880
+      },
+      {
+        "rank": 5,
+        "observed_warmup_calls": {
+          "fused_qkv": 0,
+          "cfg_attention": 0,
+          "shared_on_secondary_stream": 0
+        },
+        "step_seconds": [
+          6.141083978116512,
+          2.3481870701070875,
+          2.3424607259221375
+        ],
+        "peak_allocated_bytes": 35908420608,
+        "peak_reserved_bytes": 38147194880
+      },
+      {
+        "rank": 6,
+        "observed_warmup_calls": {
+          "fused_qkv": 0,
+          "cfg_attention": 0,
+          "shared_on_secondary_stream": 0
+        },
+        "step_seconds": [
+          6.141017039073631,
+          2.348337059142068,
+          2.3426090739667416
+        ],
+        "peak_allocated_bytes": 53984517120,
+        "peak_reserved_bytes": 56035901440
+      },
+      {
+        "rank": 7,
+        "observed_warmup_calls": {
+          "fused_qkv": 0,
+          "cfg_attention": 0,
+          "shared_on_secondary_stream": 0
+        },
+        "step_seconds": [
+          6.140920888865367,
+          2.3482647398486733,
+          2.342536214971915
+        ],
+        "peak_allocated_bytes": 53984517120,
+        "peak_reserved_bytes": 56014929920
+      }
+    ],
+    "all_final_latents_finite": true,
+    "quality_vs_anchor": {
+      "video": {
+        "elements": 2752512,
+        "bitwise_equal": true,
+        "relative_l2": 0.0,
+        "max_abs": 0.0,
+        "cosine": 1.0,
+        "cosine_raw_fp32": 1.0001091957092285,
+        "cosine_evaluation": "Exact identity for identical nonzero tensors; original FP32 reduction retained"
+      },
+      "audio": {
+        "elements": 16000,
+        "bitwise_equal": true,
+        "relative_l2": 0.0,
+        "max_abs": 0.0,
+        "cosine": 1.0,
+        "cosine_raw_fp32": 1.000000238418579,
+        "cosine_evaluation": "Exact identity for identical nonzero tensors; original FP32 reduction retained"
+      }
+    },
+    "quality_vs_previous": {
+      "video": {
+        "elements": 2752512,
+        "bitwise_equal": true,
+        "relative_l2": 0.0,
+        "max_abs": 0.0,
+        "cosine": 1.0,
+        "cosine_raw_fp32": 1.0001091957092285,
+        "cosine_evaluation": "Exact identity for identical nonzero tensors; original FP32 reduction retained"
+      },
+      "audio": {
+        "elements": 16000,
+        "bitwise_equal": true,
+        "relative_l2": 0.0,
+        "max_abs": 0.0,
+        "cosine": 1.0,
+        "cosine_raw_fp32": 1.000000238418579,
+        "cosine_evaluation": "Exact identity for identical nonzero tensors; original FP32 reduction retained"
+      }
+    },
+    "speedup_vs_previous": 1.0,
+    "speedup_vs_anchor": 1.0,
+    "observed_wall_clock": {
+      "arm_result_written_utc": "2026-12-05T08:31:01.292301+00:00",
+      "arm_start_utc": null,
+      "arm_start_coverage": "The measured driver recorded each forward duration only; individual arm start timestamps are unavailable.",
+      "suite_run_directory_created_utc": "2026-12-05T08:29:47.890747+00:00",
+      "suite_completed_utc": "2026-12-05T08:35:38.758712+00:00"
+    }
+  },
+  {
+    "arm": "fused_qkv",
+    "previous_arm": "anchor",
+    "world": 8,
+    "cp": 8,
+    "ep": 8,
+    "layout": "active",
+    "ulysses": 8,
+    "ring_layout": "ring",
+    "fused_qkv_exchange": true,
+    "shared_overlap": false,
+    "real_checkpoint": true,
+    "conditioning": "seeded Gaussian embeddings",
+    "seed": 42,
+    "preview_layers": 40,
+    "branches": [
+      {
+        "video": 57344,
+        "audio": 250,
+        "text": 2014
+      },
+      {
+        "video": 57344,
+        "audio": 250,
+        "text": 429
+      }
+    ],
+    "fixed_combine": true,
+    "precision": {
+      "moe": "fp8",
+      "qkv_and_split": "fp8_when_eligible",
+      "out_projection": "bf16",
+      "attention": "sage-int8-fp8",
+      "mhc": "bf16x2"
+    },
+    "timing_boundary": "all ranks synchronize and barrier before each model forward; stop after local device synchronization",
+    "step_seconds_max_rank": [
+      2.757651539053768,
+      2.303207693155855,
+      2.294854779029265
+    ],
+    "warm_step_seconds": 2.29903123609256,
+    "warm_useful_tflops_per_gpu": 260.98532980758995,
+    "rank_measurements": [
+      {
+        "rank": 0,
+        "observed_warmup_calls": {
+          "fused_qkv": 40,
+          "cfg_attention": 0,
+          "shared_on_secondary_stream": 0
+        },
+        "step_seconds": [
+          2.757651539053768,
+          2.303207693155855,
+          2.294854779029265
+        ],
+        "peak_allocated_bytes": 35908420608,
+        "peak_reserved_bytes": 38147194880
+      },
+      {
+        "rank": 1,
+        "observed_warmup_calls": {
+          "fused_qkv": 40,
+          "cfg_attention": 0,
+          "shared_on_secondary_stream": 0
+        },
+        "step_seconds": [
+          2.7575777200981975,
+          2.3031344439368695,
+          2.2947784890420735
+        ],
+        "peak_allocated_bytes": 35908420608,
+        "peak_reserved_bytes": 38147194880
+      },
+      {
+        "rank": 2,
+        "observed_warmup_calls": {
+          "fused_qkv": 40,
+          "cfg_attention": 0,
+          "shared_on_secondary_stream": 0
+        },
+        "step_seconds": [
+          2.7576498789712787,
+          2.3031302238814533,
+          2.294772438937798
+        ],
+        "peak_allocated_bytes": 35908420608,
+        "peak_reserved_bytes": 38147194880
+      },
+      {
+        "rank": 3,
+        "observed_warmup_calls": {
+          "fused_qkv": 40,
+          "cfg_attention": 0,
+          "shared_on_secondary_stream": 0
+        },
+        "step_seconds": [
+          2.757572369882837,
+          2.3030544039793313,
+          2.2946971498895437
+        ],
+        "peak_allocated_bytes": 35908421120,
+        "peak_reserved_bytes": 38147194880
+      },
+      {
+        "rank": 4,
+        "observed_warmup_calls": {
+          "fused_qkv": 40,
+          "cfg_attention": 0,
+          "shared_on_secondary_stream": 0
+        },
+        "step_seconds": [
+          2.757539590122178,
+          2.3029897848609835,
+          2.294629041105509
+        ],
+        "peak_allocated_bytes": 35908421120,
+        "peak_reserved_bytes": 38147194880
+      },
+      {
+        "rank": 5,
+        "observed_warmup_calls": {
+          "fused_qkv": 40,
+          "cfg_attention": 0,
+          "shared_on_secondary_stream": 0
+        },
+        "step_seconds": [
+          2.757463810965419,
+          2.302888225996867,
+          2.2945303609594703
+        ],
+        "peak_allocated_bytes": 35908420608,
+        "peak_reserved_bytes": 38147194880
+      },
+      {
+        "rank": 6,
+        "observed_warmup_calls": {
+          "fused_qkv": 40,
+          "cfg_attention": 0,
+          "shared_on_secondary_stream": 0
+        },
+        "step_seconds": [
+          2.7575823401566595,
+          2.3030575539451092,
+          2.2947055699769408
+        ],
+        "peak_allocated_bytes": 53830868480,
+        "peak_reserved_bytes": 56035901440
+      },
+      {
+        "rank": 7,
+        "observed_warmup_calls": {
+          "fused_qkv": 40,
+          "cfg_attention": 0,
+          "shared_on_secondary_stream": 0
+        },
+        "step_seconds": [
+          2.7575081100221723,
+          2.303058683872223,
+          2.2947030200157315
+        ],
+        "peak_allocated_bytes": 53830868480,
+        "peak_reserved_bytes": 56014929920
+      }
+    ],
+    "all_final_latents_finite": true,
+    "quality_vs_anchor": {
+      "video": {
+        "elements": 2752512,
+        "bitwise_equal": true,
+        "relative_l2": 0.0,
+        "max_abs": 0.0,
+        "cosine": 1.0,
+        "cosine_raw_fp32": 1.0001091957092285,
+        "cosine_evaluation": "Exact identity for identical nonzero tensors; original FP32 reduction retained"
+      },
+      "audio": {
+        "elements": 16000,
+        "bitwise_equal": true,
+        "relative_l2": 0.0,
+        "max_abs": 0.0,
+        "cosine": 1.0,
+        "cosine_raw_fp32": 1.000000238418579,
+        "cosine_evaluation": "Exact identity for identical nonzero tensors; original FP32 reduction retained"
+      }
+    },
+    "quality_vs_previous": {
+      "video": {
+        "elements": 2752512,
+        "bitwise_equal": true,
+        "relative_l2": 0.0,
+        "max_abs": 0.0,
+        "cosine": 1.0,
+        "cosine_raw_fp32": 1.0001091957092285,
+        "cosine_evaluation": "Exact identity for identical nonzero tensors; original FP32 reduction retained"
+      },
+      "audio": {
+        "elements": 16000,
+        "bitwise_equal": true,
+        "relative_l2": 0.0,
+        "max_abs": 0.0,
+        "cosine": 1.0,
+        "cosine_raw_fp32": 1.000000238418579,
+        "cosine_evaluation": "Exact identity for identical nonzero tensors; original FP32 reduction retained"
+      }
+    },
+    "speedup_vs_previous": 1.0202109413497564,
+    "speedup_vs_anchor": 1.0202109413497564,
+    "observed_wall_clock": {
+      "arm_result_written_utc": "2026-12-05T08:31:08.732480+00:00",
+      "arm_start_utc": null,
+      "arm_start_coverage": "The measured driver recorded each forward duration only; individual arm start timestamps are unavailable.",
+      "suite_run_directory_created_utc": "2026-12-05T08:29:47.890747+00:00",
+      "suite_completed_utc": "2026-12-05T08:35:38.758712+00:00"
+    }
+  },
+  {
+    "arm": "u4_cfg",
+    "previous_arm": "fused_qkv",
+    "world": 8,
+    "cp": 8,
+    "ep": 8,
+    "layout": "active",
+    "ulysses": 4,
+    "ring_layout": "cfg",
+    "fused_qkv_exchange": true,
+    "shared_overlap": false,
+    "real_checkpoint": true,
+    "conditioning": "seeded Gaussian embeddings",
+    "seed": 42,
+    "preview_layers": 40,
+    "branches": [
+      {
+        "video": 57344,
+        "audio": 250,
+        "text": 2014
+      },
+      {
+        "video": 57344,
+        "audio": 250,
+        "text": 429
+      }
+    ],
+    "fixed_combine": true,
+    "precision": {
+      "moe": "fp8",
+      "qkv_and_split": "fp8_when_eligible",
+      "out_projection": "bf16",
+      "attention": "sage-int8-fp8",
+      "mhc": "bf16x2"
+    },
+    "timing_boundary": "all ranks synchronize and barrier before each model forward; stop after local device synchronization",
+    "step_seconds_max_rank": [
+      2.6895351479761302,
+      2.1950329239480197,
+      2.1924711200408638
+    ],
+    "warm_step_seconds": 2.1937520219944417,
+    "warm_useful_tflops_per_gpu": 273.5101412437984,
+    "rank_measurements": [
+      {
+        "rank": 0,
+        "observed_warmup_calls": {
+          "fused_qkv": 40,
+          "cfg_attention": 40,
+          "shared_on_secondary_stream": 0
+        },
+        "step_seconds": [
+          2.6895351479761302,
+          2.1950329239480197,
+          2.1924711200408638
+        ],
+        "peak_allocated_bytes": 35908420608,
+        "peak_reserved_bytes": 38147194880
+      },
+      {
+        "rank": 1,
+        "observed_warmup_calls": {
+          "fused_qkv": 40,
+          "cfg_attention": 40,
+          "shared_on_secondary_stream": 0
+        },
+        "step_seconds": [
+          2.689463609131053,
+          2.1949520751368254,
+          2.192401959793642
+        ],
+        "peak_allocated_bytes": 35908420608,
+        "peak_reserved_bytes": 38147194880
+      },
+      {
+        "rank": 2,
+        "observed_warmup_calls": {
+          "fused_qkv": 40,
+          "cfg_attention": 40,
+          "shared_on_secondary_stream": 0
+        },
+        "step_seconds": [
+          2.6894286889582872,
+          2.1949243349954486,
+          2.1923309210687876
+        ],
+        "peak_allocated_bytes": 35908420608,
+        "peak_reserved_bytes": 38147194880
+      },
+      {
+        "rank": 3,
+        "observed_warmup_calls": {
+          "fused_qkv": 40,
+          "cfg_attention": 40,
+          "shared_on_secondary_stream": 0
+        },
+        "step_seconds": [
+          2.6893515000119805,
+          2.194847146049142,
+          2.1922304320614785
+        ],
+        "peak_allocated_bytes": 35908421120,
+        "peak_reserved_bytes": 38147194880
+      },
+      {
+        "rank": 4,
+        "observed_warmup_calls": {
+          "fused_qkv": 40,
+          "cfg_attention": 40,
+          "shared_on_secondary_stream": 0
+        },
+        "step_seconds": [
+          2.689370660111308,
+          2.1948635859880596,
+          2.1923077311366796
+        ],
+        "peak_allocated_bytes": 35908421120,
+        "peak_reserved_bytes": 38147194880
+      },
+      {
+        "rank": 5,
+        "observed_warmup_calls": {
+          "fused_qkv": 40,
+          "cfg_attention": 40,
+          "shared_on_secondary_stream": 0
+        },
+        "step_seconds": [
+          2.6893673699814826,
+          2.19485360593535,
+          2.1923067211173475
+        ],
+        "peak_allocated_bytes": 35908420608,
+        "peak_reserved_bytes": 38147194880
+      },
+      {
+        "rank": 6,
+        "observed_warmup_calls": {
+          "fused_qkv": 40,
+          "cfg_attention": 40,
+          "shared_on_secondary_stream": 0
+        },
+        "step_seconds": [
+          2.689514567842707,
+          2.1950011840090156,
+          2.192455400014296
+        ],
+        "peak_allocated_bytes": 53985804288,
+        "peak_reserved_bytes": 56035901440
+      },
+      {
+        "rank": 7,
+        "observed_warmup_calls": {
+          "fused_qkv": 40,
+          "cfg_attention": 40,
+          "shared_on_secondary_stream": 0
+        },
+        "step_seconds": [
+          2.689445289084688,
+          2.1949262048583478,
+          2.1923819209914654
+        ],
+        "peak_allocated_bytes": 53985804288,
+        "peak_reserved_bytes": 56014929920
+      }
+    ],
+    "all_final_latents_finite": true,
+    "quality_vs_anchor": {
+      "video": {
+        "elements": 2752512,
+        "bitwise_equal": false,
+        "relative_l2": 0.23520611226558685,
+        "max_abs": 1.2287075519561768,
+        "cosine": 0.9724507927894592,
+        "cosine_raw_fp32": 0.9724507927894592,
+        "cosine_evaluation": "Original FP32 estimate bounded to [-1, 1]; tensors were not retained after comparison"
+      },
+      "audio": {
+        "elements": 16000,
+        "bitwise_equal": false,
+        "relative_l2": 0.479892760515213,
+        "max_abs": 2.859771251678467,
+        "cosine": 0.8839747905731201,
+        "cosine_raw_fp32": 0.8839747905731201,
+        "cosine_evaluation": "Original FP32 estimate bounded to [-1, 1]; tensors were not retained after comparison"
+      }
+    },
+    "quality_vs_previous": {
+      "video": {
+        "elements": 2752512,
+        "bitwise_equal": false,
+        "relative_l2": 0.23520611226558685,
+        "max_abs": 1.2287075519561768,
+        "cosine": 0.9724507927894592,
+        "cosine_raw_fp32": 0.9724507927894592,
+        "cosine_evaluation": "Original FP32 estimate bounded to [-1, 1]; tensors were not retained after comparison"
+      },
+      "audio": {
+        "elements": 16000,
+        "bitwise_equal": false,
+        "relative_l2": 0.479892760515213,
+        "max_abs": 2.859771251678467,
+        "cosine": 0.8839747905731201,
+        "cosine_raw_fp32": 0.8839747905731201,
+        "cosine_evaluation": "Original FP32 estimate bounded to [-1, 1]; tensors were not retained after comparison"
+      }
+    },
+    "speedup_vs_previous": 1.0479904807118554,
+    "speedup_vs_anchor": 1.0691713548526258,
+    "observed_wall_clock": {
+      "arm_result_written_utc": "2026-12-05T08:31:15.900638+00:00",
+      "arm_start_utc": null,
+      "arm_start_coverage": "The measured driver recorded each forward duration only; individual arm start timestamps are unavailable.",
+      "suite_run_directory_created_utc": "2026-12-05T08:29:47.890747+00:00",
+      "suite_completed_utc": "2026-12-05T08:35:38.758712+00:00"
+    }
+  },
+  {
+    "arm": "ep4_replica",
+    "previous_arm": "u4_cfg",
+    "world": 8,
+    "cp": 8,
+    "ep": 4,
+    "layout": "replica4",
+    "ulysses": 4,
+    "ring_layout": "cfg",
+    "fused_qkv_exchange": true,
+    "shared_overlap": false,
+    "real_checkpoint": true,
+    "conditioning": "seeded Gaussian embeddings",
+    "seed": 42,
+    "preview_layers": 40,
+    "branches": [
+      {
+        "video": 57344,
+        "audio": 250,
+        "text": 2014
+      },
+      {
+        "video": 57344,
+        "audio": 250,
+        "text": 429
+      }
+    ],
+    "fixed_combine": true,
+    "precision": {
+      "moe": "fp8",
+      "qkv_and_split": "fp8_when_eligible",
+      "out_projection": "bf16",
+      "attention": "sage-int8-fp8",
+      "mhc": "bf16x2"
+    },
+    "timing_boundary": "all ranks synchronize and barrier before each model forward; stop after local device synchronization",
+    "step_seconds_max_rank": [
+      3.6744599319063127,
+      2.0302379759959877,
+      2.0187051631510258
+    ],
+    "warm_step_seconds": 2.0244715695735067,
+    "warm_useful_tflops_per_gpu": 296.3802675262919,
+    "rank_measurements": [
+      {
+        "rank": 0,
+        "observed_warmup_calls": {
+          "fused_qkv": 40,
+          "cfg_attention": 40,
+          "shared_on_secondary_stream": 0
+        },
+        "step_seconds": [
+          3.67445090203546,
+          2.0302379759959877,
+          2.0187051631510258
+        ],
+        "peak_allocated_bytes": 44958922240,
+        "peak_reserved_bytes": 48324673536
+      },
+      {
+        "rank": 1,
+        "observed_warmup_calls": {
+          "fused_qkv": 40,
+          "cfg_attention": 40,
+          "shared_on_secondary_stream": 0
+        },
+        "step_seconds": [
+          3.674358743010089,
+          2.0301678869873285,
+          2.0186305339448154
+        ],
+        "peak_allocated_bytes": 44958922240,
+        "peak_reserved_bytes": 48324673536
+      },
+      {
+        "rank": 2,
+        "observed_warmup_calls": {
+          "fused_qkv": 40,
+          "cfg_attention": 40,
+          "shared_on_secondary_stream": 0
+        },
+        "step_seconds": [
+          3.6744599319063127,
+          2.030090958112851,
+          2.0185640049166977
+        ],
+        "peak_allocated_bytes": 44958922240,
+        "peak_reserved_bytes": 48324673536
+      },
+      {
+        "rank": 3,
+        "observed_warmup_calls": {
+          "fused_qkv": 40,
+          "cfg_attention": 40,
+          "shared_on_secondary_stream": 0
+        },
+        "step_seconds": [
+          3.6743901730515063,
+          2.029976268997416,
+          2.018450666917488
+        ],
+        "peak_allocated_bytes": 44958922752,
+        "peak_reserved_bytes": 48324673536
+      },
+      {
+        "rank": 4,
+        "observed_warmup_calls": {
+          "fused_qkv": 40,
+          "cfg_attention": 40,
+          "shared_on_secondary_stream": 0
+        },
+        "step_seconds": [
+          3.6743936429265887,
+          2.030063017969951,
+          2.0185466648545116
+        ],
+        "peak_allocated_bytes": 44935877120,
+        "peak_reserved_bytes": 48324673536
+      },
+      {
+        "rank": 5,
+        "observed_warmup_calls": {
+          "fused_qkv": 40,
+          "cfg_attention": 40,
+          "shared_on_secondary_stream": 0
+        },
+        "step_seconds": [
+          3.6743072140961885,
+          2.030052687972784,
+          2.0185353560373187
+        ],
+        "peak_allocated_bytes": 44935876608,
+        "peak_reserved_bytes": 48324673536
+      },
+      {
+        "rank": 6,
+        "observed_warmup_calls": {
+          "fused_qkv": 40,
+          "cfg_attention": 40,
+          "shared_on_secondary_stream": 0
+        },
+        "step_seconds": [
+          3.6744289321359247,
+          2.0302117068786174,
+          2.018683123867959
+        ],
+        "peak_allocated_bytes": 44935876608,
+        "peak_reserved_bytes": 48324673536
+      },
+      {
+        "rank": 7,
+        "observed_warmup_calls": {
+          "fused_qkv": 40,
+          "cfg_attention": 40,
+          "shared_on_secondary_stream": 0
+        },
+        "step_seconds": [
+          3.6743885530158877,
+          2.030136917019263,
+          2.0186089449562132
+        ],
+        "peak_allocated_bytes": 44935876608,
+        "peak_reserved_bytes": 48324673536
+      }
+    ],
+    "all_final_latents_finite": true,
+    "quality_vs_anchor": {
+      "video": {
+        "elements": 2752512,
+        "bitwise_equal": false,
+        "relative_l2": 0.23520611226558685,
+        "max_abs": 1.2287075519561768,
+        "cosine": 0.9724507927894592,
+        "cosine_raw_fp32": 0.9724507927894592,
+        "cosine_evaluation": "Original FP32 estimate bounded to [-1, 1]; tensors were not retained after comparison"
+      },
+      "audio": {
+        "elements": 16000,
+        "bitwise_equal": false,
+        "relative_l2": 0.479892760515213,
+        "max_abs": 2.859771251678467,
+        "cosine": 0.8839747905731201,
+        "cosine_raw_fp32": 0.8839747905731201,
+        "cosine_evaluation": "Original FP32 estimate bounded to [-1, 1]; tensors were not retained after comparison"
+      }
+    },
+    "quality_vs_previous": {
+      "video": {
+        "elements": 2752512,
+        "bitwise_equal": true,
+        "relative_l2": 0.0,
+        "max_abs": 0.0,
+        "cosine": 1.0,
+        "cosine_raw_fp32": 1.0001106262207031,
+        "cosine_evaluation": "Exact identity for identical nonzero tensors; original FP32 reduction retained"
+      },
+      "audio": {
+        "elements": 16000,
+        "bitwise_equal": true,
+        "relative_l2": 0.0,
+        "max_abs": 0.0,
+        "cosine": 1.0,
+        "cosine_raw_fp32": 1.0000004768371582,
+        "cosine_evaluation": "Exact identity for identical nonzero tensors; original FP32 reduction retained"
+      }
+    },
+    "speedup_vs_previous": 1.0836171053054586,
+    "speedup_vs_anchor": 1.1585723686209177,
+    "observed_wall_clock": {
+      "arm_result_written_utc": "2026-12-05T08:33:35.025666+00:00",
+      "arm_start_utc": null,
+      "arm_start_coverage": "The measured driver recorded each forward duration only; individual arm start timestamps are unavailable.",
+      "suite_run_directory_created_utc": "2026-12-05T08:29:47.890747+00:00",
+      "suite_completed_utc": "2026-12-05T08:35:38.758712+00:00"
+    }
+  },
+  {
+    "arm": "shared_overlap",
+    "previous_arm": "ep4_replica",
+    "world": 8,
+    "cp": 8,
+    "ep": 4,
+    "layout": "replica4",
+    "ulysses": 4,
+    "ring_layout": "cfg",
+    "fused_qkv_exchange": true,
+    "shared_overlap": true,
+    "real_checkpoint": true,
+    "conditioning": "seeded Gaussian embeddings",
+    "seed": 42,
+    "preview_layers": 40,
+    "branches": [
+      {
+        "video": 57344,
+        "audio": 250,
+        "text": 2014
+      },
+      {
+        "video": 57344,
+        "audio": 250,
+        "text": 429
+      }
+    ],
+    "fixed_combine": true,
+    "precision": {
+      "moe": "fp8",
+      "qkv_and_split": "fp8_when_eligible",
+      "out_projection": "bf16",
+      "attention": "sage-int8-fp8",
+      "mhc": "bf16x2"
+    },
+    "timing_boundary": "all ranks synchronize and barrier before each model forward; stop after local device synchronization",
+    "step_seconds_max_rank": [
+      1.981350545072928,
+      1.9767685120459646,
+      1.974354443140328
+    ],
+    "warm_step_seconds": 1.9755614775931463,
+    "warm_useful_tflops_per_gpu": 303.71792130740096,
+    "rank_measurements": [
+      {
+        "rank": 0,
+        "observed_warmup_calls": {
+          "fused_qkv": 40,
+          "cfg_attention": 40,
+          "shared_on_secondary_stream": 36
+        },
+        "step_seconds": [
+          1.981350545072928,
+          1.9767685120459646,
+          1.974354443140328
+        ],
+        "peak_allocated_bytes": 44967441920,
+        "peak_reserved_bytes": 48765075456
+      },
+      {
+        "rank": 1,
+        "observed_warmup_calls": {
+          "fused_qkv": 40,
+          "cfg_attention": 40,
+          "shared_on_secondary_stream": 36
+        },
+        "step_seconds": [
+          1.9812754548620433,
+          1.9766909629106522,
+          1.9742798840161413
+        ],
+        "peak_allocated_bytes": 44967441920,
+        "peak_reserved_bytes": 48765075456
+      },
+      {
+        "rank": 2,
+        "observed_warmup_calls": {
+          "fused_qkv": 40,
+          "cfg_attention": 40,
+          "shared_on_secondary_stream": 36
+        },
+        "step_seconds": [
+          1.9812099260743707,
+          1.9766709741670638,
+          1.9742143750190735
+        ],
+        "peak_allocated_bytes": 44967441920,
+        "peak_reserved_bytes": 48765075456
+      },
+      {
+        "rank": 3,
+        "observed_warmup_calls": {
+          "fused_qkv": 40,
+          "cfg_attention": 40,
+          "shared_on_secondary_stream": 36
+        },
+        "step_seconds": [
+          1.9810884378384799,
+          1.9765938948839903,
+          1.9741099758539349
+        ],
+        "peak_allocated_bytes": 44967442432,
+        "peak_reserved_bytes": 48848961536
+      },
+      {
+        "rank": 4,
+        "observed_warmup_calls": {
+          "fused_qkv": 40,
+          "cfg_attention": 40,
+          "shared_on_secondary_stream": 36
+        },
+        "step_seconds": [
+          1.9811770271044225,
+          1.9765917051117867,
+          1.974201404955238
+        ],
+        "peak_allocated_bytes": 44944396800,
+        "peak_reserved_bytes": 48848961536
+      },
+      {
+        "rank": 5,
+        "observed_warmup_calls": {
+          "fused_qkv": 40,
+          "cfg_attention": 40,
+          "shared_on_secondary_stream": 36
+        },
+        "step_seconds": [
+          1.981175797060132,
+          1.976596264867112,
+          1.9741873249877244
+        ],
+        "peak_allocated_bytes": 44944396288,
+        "peak_reserved_bytes": 48765075456
+      },
+      {
+        "rank": 6,
+        "observed_warmup_calls": {
+          "fused_qkv": 40,
+          "cfg_attention": 40,
+          "shared_on_secondary_stream": 36
+        },
+        "step_seconds": [
+          1.981324705062434,
+          1.976739723002538,
+          1.974332473007962
+        ],
+        "peak_allocated_bytes": 44944396288,
+        "peak_reserved_bytes": 48765075456
+      },
+      {
+        "rank": 7,
+        "observed_warmup_calls": {
+          "fused_qkv": 40,
+          "cfg_attention": 40,
+          "shared_on_secondary_stream": 36
+        },
+        "step_seconds": [
+          1.9812522761058062,
+          1.9766692139673978,
+          1.9742618340533227
+        ],
+        "peak_allocated_bytes": 44944396288,
+        "peak_reserved_bytes": 48848961536
+      }
+    ],
+    "all_final_latents_finite": true,
+    "quality_vs_anchor": {
+      "video": {
+        "elements": 2752512,
+        "bitwise_equal": false,
+        "relative_l2": 0.23520611226558685,
+        "max_abs": 1.2287075519561768,
+        "cosine": 0.9724507927894592,
+        "cosine_raw_fp32": 0.9724507927894592,
+        "cosine_evaluation": "Original FP32 estimate bounded to [-1, 1]; tensors were not retained after comparison"
+      },
+      "audio": {
+        "elements": 16000,
+        "bitwise_equal": false,
+        "relative_l2": 0.479892760515213,
+        "max_abs": 2.859771251678467,
+        "cosine": 0.8839747905731201,
+        "cosine_raw_fp32": 0.8839747905731201,
+        "cosine_evaluation": "Original FP32 estimate bounded to [-1, 1]; tensors were not retained after comparison"
+      }
+    },
+    "quality_vs_previous": {
+      "video": {
+        "elements": 2752512,
+        "bitwise_equal": true,
+        "relative_l2": 0.0,
+        "max_abs": 0.0,
+        "cosine": 1.0,
+        "cosine_raw_fp32": 1.0001106262207031,
+        "cosine_evaluation": "Exact identity for identical nonzero tensors; original FP32 reduction retained"
+      },
+      "audio": {
+        "elements": 16000,
+        "bitwise_equal": true,
+        "relative_l2": 0.0,
+        "max_abs": 0.0,
+        "cosine": 1.0,
+        "cosine_raw_fp32": 1.0000004768371582,
+        "cosine_evaluation": "Exact identity for identical nonzero tensors; original FP32 reduction retained"
+      }
+    },
+    "speedup_vs_previous": 1.0247575651454535,
+    "speedup_vs_anchor": 1.1872557995127724,
+    "observed_wall_clock": {
+      "arm_result_written_utc": "2026-12-05T08:33:41.048782+00:00",
+      "arm_start_utc": null,
+      "arm_start_coverage": "The measured driver recorded each forward duration only; individual arm start timestamps are unavailable.",
+      "suite_run_directory_created_utc": "2026-12-05T08:29:47.890747+00:00",
+      "suite_completed_utc": "2026-12-05T08:35:38.758712+00:00"
+    }
+  }
+]
