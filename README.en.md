@@ -16,6 +16,31 @@ Each preset completed one request with the same prompt, seed 42, Qwen text encod
 
 The latency preset uses Sage2 attention, FP8 experts and projections, FP8 communication, two-term BF16 mHC projections and a single-GPU VAE with time-tiled convolutions. Compared with the BF16 baseline, the output clip had a video SSIM of 0.8382 and an audio waveform cosine similarity of 0.6285. Changing only the VAE decoder for the same saved latent produced a video SSIM of 0.9942. For quality-sensitive workloads, a separate BF16 configuration matched the reference latents element for element in a three-step test. [Full results (Chinese)](docs/results.md) · [Reproduction and fidelity checks (Chinese)](docs/benchmark.md)
 
+## Comparison with the official release
+
+| Implementation and hardware | Full request for a 10-second video with audio | Speedup over same-machine BF16 |
+|---|---:|---:|
+| Official SandAI release, 8× Hopper | No published time for this workload | — |
+| Compatible upstream BF16 port, 8× RTX PRO 6000 | 1,158.25 s | 1.00× |
+| Quantized preview DiT with original decoder, 8× RTX PRO 6000 | 957.63 s | 1.21× |
+| Add two-term BF16 mHC and time-tiled VAE, 8× RTX PRO 6000 | 429.33 s | 2.70× |
+
+SandAI specifies eight Hopper GPUs. Its original FA3 and default MoE tile cannot run directly on SM120. The same-machine control keeps the upstream weights, parallel layout and sampler settings, with FA2 plus learned sinks, a compatible BF16 MoE tile and the same BF16 refiner attention as the other runs. The official repository, model card and technical report do not give a comparable Hopper inference time. [Official repository](https://github.com/SandAI-org/MAGI-2-preview) · [Model card](https://huggingface.co/sand-ai/MAGI-2-preview) · [Technical report](https://sand.ai/blog/magi-2-preview)
+
+## Contribution of each optimization
+
+Each run on the target server used the full 40-layer preview model, real weights and fixed synthetic text embeddings for three steps. The table reports the mean of the last two. Each row adds the named changes to the preceding row.
+
+| Change added | Warm seconds per step | Time saved per step | Cumulative speedup |
+|---|---:|---:|---:|
+| Compatible BF16 baseline | 4.299 | — | 1.00× |
+| Sage2 attention and FP8 routed MoE | 3.467 | 0.832 s | 1.24× |
+| Skip empty expert heads and use FP8 transport | 3.026 | 0.442 s | 1.42× |
+| FP8 video QKV and MoE split projections, fused pointwise ops | 2.429 | 0.597 s | 1.77× |
+| Two-term BF16 mHC projections | 2.350 | 0.079 s | 1.83× |
+
+In complete requests, the quantized DiT and communication changes brought the 100-step preview stage from 434.34 to 249.75 seconds. Adding two-term BF16 mHC brought it to 242.44 seconds. The time-tiled VAE reduced audio/video postprocessing from 523.42 to 24.72 seconds, saving 498.70 seconds. Changes tested together have one combined contribution. The full-request and three-step trials use different timing boundaries. [Raw step timings](measurements/primary/preview_ablation.json) · [Full requests and quality](docs/results.md)
+
 ## Installation
 
 The benchmarks used Linux, Python 3.12, the CUDA 12.8 development toolkit, PyTorch 2.8.0+cu128 and FlashAttention 2.8.3. Make all eight SM120 GPUs visible, install FFmpeg and libsndfile on the host, and mount the complete MAGI-2 Preview checkpoint read-only. Run the following commands from the repository root.

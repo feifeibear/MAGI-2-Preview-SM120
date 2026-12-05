@@ -1,0 +1,94 @@
+{
+  "suite": "three steps, full preview, real weights, synthetic text embeddings; last two steps averaged",
+  "cards": 8,
+  "gpu": "RTX PRO 6000 Blackwell Server Edition",
+  "seed": 42,
+  "branches": [
+    {
+      "video": 57344,
+      "audio": 250,
+      "text": 2014
+    },
+    {
+      "video": 57344,
+      "audio": 250,
+      "text": 429
+    }
+  ],
+  "rows": {
+    "diag": {
+      "warm_seconds_per_step": 4.299423,
+      "step_seconds": [
+        7.935324,
+        4.31875,
+        4.280096
+      ],
+      "start_utc": "2026-12-05T05:16:33Z",
+      "end_utc": "2026-12-05T05:18:15Z"
+    },
+    "optdiag": {
+      "warm_seconds_per_step": 3.4674794999999996,
+      "step_seconds": [
+        7.422847,
+        3.479354,
+        3.455605
+      ],
+      "start_utc": "2026-12-05T05:19:34Z",
+      "end_utc": "2026-12-05T05:20:52Z"
+    },
+    "commdiag": {
+      "warm_seconds_per_step": 3.0255859999999997,
+      "step_seconds": [
+        7.476849,
+        3.04087,
+        3.010302
+      ],
+      "runtime_switches": {
+        "MAGI2_SM120_MOE": "fp8",
+        "MAGI2_SM120_PREVIEW_ATTN": "sage-int8-fp8",
+        "MAGI2_SM120_EXCHANGE": "fp8",
+        "MAGI2_SM120_EP": "active"
+      },
+      "start_utc": "2026-12-05T05:44:08Z",
+      "end_utc": "2026-12-05T05:45:22Z"
+    },
+    "fuseddiag": {
+      "warm_seconds_per_step": 2.4285645000000002,
+      "step_seconds": [
+        7.125707,
+        2.433746,
+        2.423383
+      ],
+      "runtime_switches": {
+        "MAGI2_SM120_MOE": "fp8",
+        "MAGI2_SM120_PREVIEW_ATTN": "sage-int8-fp8",
+        "MAGI2_SM120_EXCHANGE": "fp8",
+        "MAGI2_SM120_EP": "active",
+        "MAGI2_SM120_POINTWISE": "1",
+        "MAGI2_SM120_DENSE": "fp8"
+      },
+      "start_utc": "2026-12-05T05:45:27Z",
+      "end_utc": "2026-12-05T05:46:38Z"
+    },
+    "finaldiag": {
+      "warm_seconds_per_step": 2.3495185,
+      "step_seconds": [
+        7.388136,
+        2.355917,
+        2.34312
+      ],
+      "runtime_switches": {
+        "MAGI2_SM120_MOE": "fp8",
+        "MAGI2_SM120_PREVIEW_ATTN": "sage-int8-fp8",
+        "MAGI2_SM120_EXCHANGE": "fp8",
+        "MAGI2_SM120_EP": "active",
+        "MAGI2_SM120_POINTWISE": "1",
+        "MAGI2_SM120_DENSE": "fp8",
+        "MAGI2_SM120_VAE": "chunked",
+        "MAGI2_SM120_MHC": "bf16x2"
+      },
+      "start_utc": "2026-12-05T06:08:33Z",
+      "end_utc": "2026-12-05T06:09:45Z"
+    }
+  }
+}

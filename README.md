@@ -16,6 +16,31 @@
 
 最低延迟预设使用 Sage2 注意力、FP8 专家和投影、FP8 通信、双 BF16 mHC 投影，以及单卡分块 VAE。相对 BF16 基线，完整成片的视频 SSIM 为 0.8382，音频波形余弦为 0.6285。相同真实 latent 单独替换 VAE 时，画面 SSIM 为 0.9942。质量敏感的场景另有经过三步逐元素验证的 BF16 配置。[完整结果](docs/results.md) · [复现参数与保真对照](docs/benchmark.md)
 
+## 与官方实现对照
+
+| 实现与硬件 | 同一 10 秒有声视频的完整请求 | 相对同机 BF16 |
+|---|---:|---:|
+| SandAI 官方发布，8× Hopper | 官方未报告此负载的耗时 | — |
+| 上游 BF16 兼容移植，8× RTX PRO 6000 | 1,158.25 s | 1.00× |
+| 量化预览 DiT、保留原解码，8× RTX PRO 6000 | 957.63 s | 1.21× |
+| 再加入双 BF16 mHC 和分块 VAE，8× RTX PRO 6000 | 429.33 s | 2.70× |
+
+官方发布要求八张 Hopper。原版 FA3 和 MoE 默认 tile 在 SM120 上无法执行。同机对照沿用上游权重、并行方式和采样参数，使用 FA2 加 learned sink、兼容的 BF16 MoE tile，以及各组共同的 BF16 精炼 attention。官方技术报告、仓库和模型卡均未给出可用于此表的 Hopper 推理秒数。[官方仓库](https://github.com/SandAI-org/MAGI-2-preview) · [官方模型卡](https://huggingface.co/sand-ai/MAGI-2-preview) · [技术报告](https://sand.ai/blog/magi-2-preview)
+
+## 各项优化贡献
+
+原机运行完整 40 层预览、固定合成文本和真实权重，每组三步，取后两步平均。每行只在上一行基础上开启列出的选项，节省量为相邻两行热步耗时之差。
+
+| 新增选项 | 热预览秒/步 | 比上一行少 | 相对初始加速 |
+|---|---:|---:|---:|
+| BF16 兼容基线 | 4.299 | — | 1.00× |
+| Sage2 attention + FP8 routed MoE | 3.467 | 0.832 s | 1.24× |
+| 跳过空专家头 + FP8 传输 | 3.026 | 0.442 s | 1.42× |
+| FP8 视频 QKV / MoE split 投影 + 逐元素算子融合 | 2.429 | 0.597 s | 1.77× |
+| 双 BF16 mHC 投影 | 2.350 | 0.079 s | 1.83× |
+
+完整请求另有阶段计时。第一组量化和通信优化使 100 步预览从 434.34 降至 249.75 秒；加入双 BF16 mHC 后为 242.44 秒。分块 VAE 使音视频后处理从 523.42 降至 24.72 秒，节省 498.70 秒。同一行内同时启用的开关只报告组合收益。两个实验的计时边界不同。[三步逐步数据](measurements/primary/preview_ablation.json) · [完整请求和质量](docs/results.md)
+
 ## 安装
 
 验证环境使用 Linux、Python 3.12、CUDA 12.8 开发工具链、PyTorch 2.8.0+cu128 和 FlashAttention 2.8.3。需要八张可见的 SM120 GPU、主机上的 FFmpeg 和 libsndfile，以及只读挂载的完整 MAGI-2 Preview checkpoint。以下命令在仓库根目录运行。
