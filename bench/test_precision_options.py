@@ -32,6 +32,11 @@ class PrecisionRequests(unittest.TestCase):
                     with self.assertRaisesRegex(ValueError, "MAGI2_DETERMINISTIC"):
                         validate_precision_options(lambda: (12, 0))
 
+    def test_external_torch_deterministic_mode(self):
+        with patch.dict(os.environ, {"MAGI2_SM120_MOE": "nvfp4"}, clear=True):
+            with self.assertRaisesRegex(ValueError, "deterministic"):
+                validate_precision_options(lambda: (12, 0), deterministic_algorithms=True)
+
     def test_typo_does_not_select_bf16(self):
         key = "MAGI2_SM120_MOE"
         with patch.dict(os.environ, {key: "f8p"}, clear=True):

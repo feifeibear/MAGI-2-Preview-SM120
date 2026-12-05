@@ -16,11 +16,12 @@
 | `latency` · CPU Qwen | 429.33 s | 2.70× | 496.32 s | 2.351 | 29.95%–30.11% |
 | `latency --text-encoder roundtrip` | 380.08 s | 3.05× | 490.20 s | 2.352 | 29.94%–30.11% |
 | `balanced` · FP8 MoE | 329.87 s | 3.51× | 490.53 s | 1.986 | 35.45%–35.65% |
+| `mixed4` · NVFP4 MoE / W8A8 | 341.85 s | 3.39× | 484.94 s | 2.118 | 30.79%–30.98% |
 | `mfu` · BF16 attention | 480.19 s | 2.41× | 549.76 s | 2.909 | 41.46%–41.69% |
 
 官方仓库、模型卡和研究报告指定 Hopper 或介绍架构，均未给出该请求的官方耗时。上游 FA3 和默认 MoE tile 无法直接在 SM120 运行。同机 BF16 兼容基线保留上游权重、采样步数和 CP8/EP8，并采用 FA2 + learned sink、适配共享内存的 BF16 MoE tile，以及各组共用的 BF16 稀疏精炼 attention。 [SandAI GitHub](https://github.com/SandAI-org/MAGI-2-preview) · [Hugging Face](https://huggingface.co/sand-ai/MAGI-2-preview) · [SandAI Research](https://sand.ai/blog/magi-2-preview)
 
-成片质量（相对 BF16，单个样本）。`latency --text-encoder roundtrip` SSIM 0.8324, PCM cosine 0.7195. `balanced` · FP8 MoE SSIM 0.8400, PCM cosine 0.7909. [逐次测量](measurements/primary) · [已有成片与保真对照](docs/results.md)
+成片质量（相对 BF16，单个样本）。`latency --text-encoder roundtrip` SSIM 0.8324, PCM cosine 0.7195. `balanced` · FP8 MoE SSIM 0.8400, PCM cosine 0.7909. `mixed4` · NVFP4 MoE / W8A8 SSIM 0.8391, PCM cosine 0.6727. [逐次测量](measurements/primary) · [已有成片与保真对照](docs/results.md)
 
 ## 各项优化贡献
 

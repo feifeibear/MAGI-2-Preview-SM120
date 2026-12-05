@@ -33,7 +33,10 @@ def load_magi2_model(config: Magi2Config) -> torch.nn.Module:
 
     from inference.common.sm120_options import validate_precision_options
 
-    validate_precision_options(lambda: torch.cuda.get_device_capability() if torch.cuda.is_available() else None)
+    validate_precision_options(
+        lambda: torch.cuda.get_device_capability() if torch.cuda.is_available() else None,
+        deterministic_algorithms=torch.are_deterministic_algorithms_enabled(),
+    )
     moe_backend = os.environ.get("MAGI2_SM120_MOE")
     if moe_backend == "nvfp4":
         from inference.flash_mh_moe.nvfp4 import native_library

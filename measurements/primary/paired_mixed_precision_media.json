@@ -1,0 +1,28 @@
+{
+  "scope": "One generated seed-42 MP4 per configuration. All runs use the same prompt and 100+5 steps. Video compares decoded YUV; audio compares decoded interleaved PCM.",
+  "balanced_to_mixed4": {
+    "video": {
+      "codec_type": "video",
+      "width": 1920,
+      "height": 1088,
+      "r_frame_rate": "25/1",
+      "duration": "9.960000",
+      "nb_frames": "249"
+    },
+    "audio": {
+      "codec_type": "audio",
+      "sample_rate": "44100",
+      "channels": 2,
+      "r_frame_rate": "0/0",
+      "duration": "10.000000",
+      "nb_frames": "432"
+    },
+    "video_metrics": {
+      "ssim": 0.862102,
+      "psnr": 24.003757
+    },
+    "pcm_relative_l2": 0.7511216546857932,
+    "pcm_cosine": 0.7335202861205024,
+    "audio_frames": 441000
+  }
+}

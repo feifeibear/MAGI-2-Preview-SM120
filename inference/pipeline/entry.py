@@ -124,6 +124,7 @@ def _init_distributed(config: Magi2Config):
 
 def _enable_deterministic(seed: int):
     import random, numpy as np
+    os.environ["MAGI2_DETERMINISTIC"] = "1"
     os.environ["MAGI_ATTENTION_DETERMINISTIC_MODE"] = "1"
     os.environ.setdefault("CUBLAS_WORKSPACE_CONFIG", ":4096:8")
     random.seed(seed)
@@ -142,7 +143,6 @@ def _enable_deterministic(seed: int):
     _ic.comprehensive_padding = False
     _ic.benchmark_epilogue_fusion = False
     _ic.coordinate_descent_tuning = False
-    # Deterministic env for vendored Triton MoE kernel is MAGI2_DETERMINISTIC (set above)
     print_rank_0(f"[magi2] deterministic mode enabled, seed={seed}")
 
 

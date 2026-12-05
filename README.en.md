@@ -6,7 +6,7 @@ MAGI-2 Preview on **8× NVIDIA RTX PRO 6000 Blackwell Server Edition GPUs (SM120
 
 ## Full requests and the official release
 
-One request per configuration with the same public prompt, seed 42, 100 preview and 5 refiner steps. Output was 1920×1088, 249 frames at 25 fps with 44.1 kHz audio. Request time is measured from model initialization to saved MP4. Cold time includes checkpoint loading and can vary with the storage cache. Warm time is the last 99 steps averaged.
+One request per configuration with the same public prompt, seed 42, 100 preview and 5 refiner steps. Output was 1920×1088, 249 frames at 25 fps with 44.1 kHz audio. Request timing starts after initialization and ends when the MP4 has been saved. Cold time includes checkpoint loading and can vary with the storage cache. Warm time is the last 99 steps averaged.
 
 | Configuration | Ready request | Speedup vs BF16 | Cold start to exit | Warm s/step | Preview MFU |
 |---|---:|---:|---:|---:|---:|
@@ -16,11 +16,12 @@ One request per configuration with the same public prompt, seed 42, 100 preview 
 | `latency` · CPU Qwen | 429.33 s | 2.70× | 496.32 s | 2.351 | 29.95%–30.11% |
 | `latency --text-encoder roundtrip` | 380.08 s | 3.05× | 490.20 s | 2.352 | 29.94%–30.11% |
 | `balanced` · FP8 MoE | 329.87 s | 3.51× | 490.53 s | 1.986 | 35.45%–35.65% |
+| `mixed4` · NVFP4 MoE / W8A8 | 341.85 s | 3.39× | 484.94 s | 2.118 | 30.79%–30.98% |
 | `mfu` · BF16 attention | 480.19 s | 2.41× | 549.76 s | 2.909 | 41.46%–41.69% |
 
 SandAI’s repository, model card and research report provide the Hopper requirements and architecture details without a time for this request. The original FA3 and default MoE tile cannot run on SM120. The same-machine BF16 control keeps the upstream weights, sampler and CP8/EP8 layout, using FA2 with learned sinks, a BF16 MoE tile that fits SM120 shared memory, and the BF16 sparse refiner used in all runs. [SandAI GitHub](https://github.com/SandAI-org/MAGI-2-preview) · [Hugging Face](https://huggingface.co/sand-ai/MAGI-2-preview) · [SandAI Research](https://sand.ai/blog/magi-2-preview)
 
-Full-clip quality against BF16 (one sample). `latency --text-encoder roundtrip` SSIM 0.8324, PCM cosine 0.7195. `balanced` · FP8 MoE SSIM 0.8400, PCM cosine 0.7909. [Raw runs](measurements/primary) · [Earlier video and fidelity results](docs/results.md)
+Full-clip quality against BF16 (one sample). `latency --text-encoder roundtrip` SSIM 0.8324, PCM cosine 0.7195. `balanced` · FP8 MoE SSIM 0.8400, PCM cosine 0.7909. `mixed4` · NVFP4 MoE / W8A8 SSIM 0.8391, PCM cosine 0.6727. [Raw runs](measurements/primary) · [Earlier video and fidelity results](docs/results.md)
 
 ## Contribution of each optimization
 

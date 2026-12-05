@@ -1,5 +1,22 @@
 # RTX PRO 6000 Blackwell Server Edition 测量结果
 
+## 完整请求和成片质量
+
+每行是原机同一公开提示词和 seed 42 的一次完整请求。统计从已初始化模型收到任务到写完 MP4 的耗时；冷启动另列。Qwen 的位置、并行方式和精度按行区分。阶段计时包含各阶段自身的调度开销。
+
+| 配置 | 完整请求 s | 冷启动 s | 进入 preview 前 s | preview 100 步 s | refiner 5 步 s | 音视频后处理 s | 视频 SSIM / 音频余弦（对 BF16） |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| BF16 兼容 CP8/EP8 | 1,158.25 | 1,298.00 | 104.11 | 434.34 | 89.59 | 523.70 | 参照 |
+| 旧 latency，CPU Qwen | 429.33 | 496.32 | 68.02 | 242.44 | 89.59 | 24.72 | 0.8382 / 0.6285 |
+| 旧 latency，GPU Qwen | 380.08 | 490.20 | 19.13 | 242.60 | 89.25 | 24.72 | 0.8324 / 0.7195 |
+| balanced，FP8 专家 | 329.87 | 490.53 | 8.08 | 206.15 | 85.70 | 25.00 | 0.8400 / 0.7909 |
+| mixed4，NVFP4 专家 + INT8-row | 341.85 | 484.94 | 8.09 | 218.95 | 85.62 | 24.61 | 0.8391 / 0.6727 |
+| 旧 mfu，FA2 + FP8 专家 | 480.19 | 549.76 | 63.43 | 298.21 | 89.62 | 24.47 | 0.8283 / 0.777 |
+
+间隔可能含排队、加载、模型切换、保存中间结果和编码。跨配置视频和音频差异包含多步采样的误差传播。一份样例只支持对此样本逐帧比较。FP4 MFU 分母仅用于原生 W4A4 路由专家，采用 1,871.2 TFLOP/s/卡的无稀疏参考峰值（BF16 467.8 的四倍，按同一参考时钟折算）。[逐次测量和精度分项](../measurements/primary) · [NVIDIA RTX 架构白皮书](https://www.nvidia.com/content/dam/en-zz/Solutions/design-visualization/quadro-product-literature/pdf/NVIDIA-RTX-Blackwell-PRO-GPU-Architecture-v1_1.pdf) · [NVIDIA Server Edition 规格](https://www.nvidia.com/en-us/data-center/rtx-pro-6000-blackwell-server-edition/)
+
+## 第一轮 CP8/EP8 实验
+
 8 卡，预览 CP8/EP8。单个公开示例 prompt、seed 42、真实 Qwen 文本编码、10 秒 1080p 预设。每一行都跑完了 100 步预览、5 步精炼并生成带音轨的 MP4。分辨率为 1920×1088，视频 249 帧、25 fps。每个配置一次完整请求，99 步稳态均值去掉第一步。初始化包括从 NAS 读取权重，跨次缓存状态会影响冷启动耗时。
 
 | 原机配置 | 冷启动至退出（秒） | 初始化后请求（秒） | 请求加速 | 热预览秒/步 | 热预览按精度 MFU | 双 DiT 前向按精度 MFU | 音视频后处理（秒） |

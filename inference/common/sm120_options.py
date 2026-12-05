@@ -3,7 +3,7 @@
 import os
 
 
-def validate_precision_options(get_capability):
+def validate_precision_options(get_capability, deterministic_algorithms=False):
     # (ordinary modes, low-precision modes). Empty or absent optional switches
     # retain upstream behavior without probing the device.
     choices = {
@@ -30,10 +30,10 @@ def validate_precision_options(get_capability):
         return
     if get_capability() != (12, 0):
         raise ValueError(f"SM120 is required for {', '.join(requested.values())}")
-    if os.getenv("MAGI2_DETERMINISTIC") == "1":
+    if deterministic_algorithms or os.getenv("MAGI2_DETERMINISTIC") == "1":
         # The vendored global deterministic path switches experts, dense
         # projections, and exchanges back to BF16. Quantized attention does
         # not consume the deterministic argument passed to FlashAttention.
         conflicts = [flag for name, flag in requested.items() if name != "MHC"]
         if conflicts:
-            raise ValueError(f"MAGI2_DETERMINISTIC=1 is incompatible with {', '.join(conflicts)}")
+            raise ValueError(f"Global deterministic algorithms (MAGI2_DETERMINISTIC) are incompatible with {', '.join(conflicts)}")
