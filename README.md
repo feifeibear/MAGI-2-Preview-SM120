@@ -200,3 +200,67 @@ bash scripts/run_sm120.sh balanced --ep ep4-tp2 --output output/ep4-tp2
 ## 七、来源与许可证
 
 模型代码基于 SandAI 的 MAGI-2 Preview 提交 `f68a0f9bbccbea56e0177a9bd912abc3b18ffe61`。本仓库已合入 SM120 算子和 PyTorch 2.8 eager 兼容修改。代码使用 Apache-2.0 许可证，模型权重另行获取。[上游源码](https://github.com/SandAI-org/MAGI-2-preview/tree/f68a0f9bbccbea56e0177a9bd912abc3b18ffe61) · [原版使用说明](README.upstream.md) · [模型权重](https://huggingface.co/sand-ai/MAGI-2-preview) · [许可证](LICENSE)
+
+---
+
+## 六、实验性离线量化联动（`MAGI-2-Preview-Quant`）
+
+> **实验分支声明**：本节为 **实验性分支 / Draft PR** 文档，提供将 [`feifeibear/MAGI-2-Preview-Quant`](https://github.com/feifeibear/MAGI-2-Preview-Quant)（`QUANT_FORMAT_VERSION = "1.0"`）离线量化权重接入本仓库 `inference/sm120_quant/` 在线运行时的使用方式，**不代表以下快捷命令直接复现第二节 100+5 步或第七节 8-NFE 实测表**。
+
+### 前置依赖检查
+
+运行 NVFP4 在线路径前，需先确认当前环境满足：
+- NVIDIA SM120 GPU + 匹配的 CUDA 12.8+ / PyTorch 2.8+
+- 已安装支持 `flashinfer.mm_fp4` 与 `flashinfer.nvfp4_quantize` 的 FlashInfer（可用 `python3 -c "import flashinfer; assert hasattr(flashinfer, 'mm_fp4')"` 预检）
+- 已通过 `MAGI-2-Preview-Quant` 生成的离线量化权重目录（含 `quant_manifest.json` 与 `quant_meta.json`）
+
+### 两步实验用法
+
+**第 1 步：在离线仓打包量化权重**
+
+```bash
+git clone https://github.com/feifeibear/MAGI-2-Preview-Quant.git
+cd MAGI-2-Preview-Quant && pip install -e .
+
+magi2-quant quantize \
+  --src /path/to/MAGI-2-preview-bf16 \
+  --dst /path/to/MAGI-2-preview-nvfp4-4over6 \
+  --recipe nvfp4-4over6 \
+  --num-gpus 8
+```
+
+**第 2 步：在本分支开启实验性 NVFP4 运行时**
+
+```bash
+MAGI2_QUANT_ENABLE=1 \
+MAGI2_CKPT_ROOT=/path/to/MAGI-2-preview-nvfp4-4over6 \
+MAGI2_SM120_SHARED_OVERLAP=0 \
+torchrun --nproc_per_node=8 inference/pipeline/entry.py \
+  --resolution 1080p --prompt-file assets/sample_000.txt --output output/
+```
+
+> **稳定性约束**：`inference/sm120_quant/runtime_patch.py` 通过 `os.environ.setdefault("MAGI2_SM120_SHARED_OVERLAP", "0")` 将默认值设为 `0`（仅作默认回退，不阻止外部显式覆盖）。**当前明确不支持在 NVFP4 路径开启 `MAGI2_SM120_SHARED_OVERLAP=1`**——`flashinfer.gemm.gemm_base._get_cache_buf` 的工作区缓存键为 `(name, device)`（无 CUDA stream 隔离），双流并发调用 `mm_fp4` 曾复现非有限值与黑帧；保持 `SHARED_OVERLAP=0` 是当前唯一推荐回退基线。
+
+---
+
+## 七、本分支在线系统改动与历史 8-NFE 实测记录（独立新口径）
+
+> **口径声明**：本节所有性能数字均来自**独立新增的 540p / 272p 单分支 8-NFE 历史直接墙钟测试（v2 测量脚本、base 未蒸馏权重、无 Refiner）**，**绝不替代、不混比**第二节 100+5 步 1080p 完整请求基准表，也不追溯宣称已在本分支 HEAD 上重跑全 rank 验收。
+
+### 1. 本分支在线代码改动清单（按模块区分）
+
+1. **分布式 P2P 初始化修复（`inference/pipeline/entry.py`）**：在 `dist.init_process_group(backend="nccl")` 前显式调用 `torch.cuda.set_device(local_rank)` 并传入 `device_id=torch.device(f"cuda:{local_rank}")`，减少多卡环境下 NCCL 回退 SHM 的概率（需宿主机驱动与容器 `libcuda` 版本匹配及允许 PCIe P2P 访问的运行时环境）。
+2. **DPM-Solver 小矩阵 CPU FP64 求解（`inference/pipeline/sampler.py`）**：将 2×2 / 3×3 的 `torch.linalg.solve` 改在 CPU FP64 执行（**独立于 P2P 修复**）。仓内 `tests/test_sm120_quant_and_bench_v3.py` 仅验证纯 CPU FP64 数值精度与 CPU 端求解耗时，不代表含 GPU H2D/D2H 搬运后的端到端耗时收益。
+3. **冻结规格校验与计数辅助模块（`bench/bench_15s_waterfall_v4.py`）**：仅包含 6 个 fail-closed 辅助函数（PyAV 探针 schema 适配、独立冻结规格门禁、全 rank 有限值聚合与异常分母保全汇总），**不是**可直接执行完整 8 卡推理的独立 runner。
+
+### 2. 历史 8× SM120 直接单路径墙钟对照（v2 脚本、base 权重、`SHARED_OVERLAP=0`）
+
+> **历史测量边界**：以下数据记录自先前 `v2` 单路径墙钟测量（rank0 媒体红线检查；`15s` 规格为 `189` 帧 @ `12.5 fps` = `15.12 s` 视频流 vs `15.00 s` 音轨，存在 `120 ms` 帧量化流尾差且未做感知声画同步验收）。
+
+| 模型与配置 | 分辨率与原生帧数 | 样本数 | SHM (`PW=0`) P50 | P2P P50 | 差异说明 |
+|---|---|---:|---:|---:|---|
+| **原版未量化 BF16**（`EP=8, FA2, bf16 exchange`，含运行补丁） | `896×512` (`540p_15s`, 189f) | n=2 warm | **43.339 s** | **36.061 s** (`PW=0`) | 纯 P2P 变化 **-16.79%**（小样本观察，非 100+5 步成绩） |
+| **`nvfp4-4over6` + SM120 NVFP4**（`U4×R2, EP4, SO=0, PW=0`） | `896×512` (`540p_15s`, 189f) | n=3 warm | **21.144 s** | **17.024 s** (`PW=0`) | 纯 P2P 省 **4.120 s (-19.49%)** |
+| **`nvfp4-4over6` + SM120 NVFP4**（`U4×R2, EP4, SO=0, PW=1` *实验候选*） | `896×512` (`540p_15s`, 189f) | n=3 warm | — | **16.299 s** (`PW=1`) | 仅 `POINTWISE=1` 实验候选在 P2P 基础上再省 **0.725 s** |
+| **`nvfp4-4over6` + SM120 NVFP4**（`U4×R2, EP4, SO=0`） | `896×512` (`540p_10s`, 125f) | n=3 warm | **12.904 s** | **9.676 s** (`PW=1`) | **联合优化（P2P + 实验性 `PW=1`）**合计 -25.02%（非纯 P2P 单因素） |
+| **`nvfp4-4over6` + SM120 NVFP4**（`U4×R2, EP4, SO=0`） | `448×256` (`272p_15s`, 189f) | n=3 warm | **4.672 s** | **3.358 s** (`PW=1`) | **联合优化（P2P + 实验性 `PW=1`）**合计 -28.12%（非纯 P2P 单因素） |
