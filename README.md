@@ -197,6 +197,16 @@ bash scripts/run_sm120.sh balanced --moe fp8 --attn-proj int8-row --attention fa
 bash scripts/run_sm120.sh balanced --ep ep4-tp2 --output output/ep4-tp2
 ```
 
+### 6.1 与蒸馏 LoRA 及离线量化仓库的协同集成说明
+
+若需将本仓与 **8-NFE 步数蒸馏 LoRA** 及 **离线低比特量化（NVFP4 / FP8）** 组合使用，请按以下三仓分工与当前边界集成（尚无已发布的统一单命令 8-NFE 在线预设，以下为流程说明）：
+
+1. **获取并合并 8-NFE 蒸馏 LoRA（Python API）**：从 Hugging Face 下载 [`feifeibear/MAGI-2-Preview-Distill-LoRA`](https://huggingface.co/feifeibear/MAGI-2-Preview-Distill-LoRA)，并通过 [`MAGI-2-Preview-Distill`](https://github.com/feifeibear/MAGI-2-Preview-Distill) 提供的单一官方 Python 辅助函数 `magi2_distill.merge_lora`（`merge_lora_into_base_model` / `merge_lora_into_state_dict`，无独立 CLI 入口；不在本仓复制第二套合并实现）完成合入。若需供离线量化使用，需将合并后的权重显式导出为标准 BF16 分片目录结构。
+2. **离线量化与打包（可选）**：将基础 BF16 或已导出的合并 BF16 目录交给 [`MAGI-2-Preview-Quant`](https://github.com/feifeibear/MAGI-2-Preview-Quant) 执行离线量化（`QUANT_FORMAT_VERSION = "1.0"`）。
+3. **本仓在线推理边界（重要）**：
+   - **合并 LoRA 不会自动把上文预设切换为单分支 8-NFE**：当前 `main` 分支预设（`balanced`、`usp-ep4-bf16`、`mixed4` 等）仍面向标准 100+5 步 CFG 推理；执行 8-NFE 蒸馏推理还必须显式启用使用 `get_8nfe_sigmas(shift=7.0)`（冻结 9 节点）的单分支无 CFG 采样路径。
+   - **加载 `MAGI-2-Preview-Quant` 离线打包权重**：对应在线加载器与实验性运行时适配正在 [Draft PR #1](https://github.com/feifeibear/MAGI-2-Preview-SM120/pull/1) 中迭代，待完整质量、精度与回归验证通过后再合入 `main`。
+
 ## 七、来源与许可证
 
 模型代码基于 SandAI 的 MAGI-2 Preview 提交 `f68a0f9bbccbea56e0177a9bd912abc3b18ffe61`。本仓库已合入 SM120 算子和 PyTorch 2.8 eager 兼容修改。代码使用 Apache-2.0 许可证，模型权重另行获取。[上游源码](https://github.com/SandAI-org/MAGI-2-preview/tree/f68a0f9bbccbea56e0177a9bd912abc3b18ffe61) · [原版使用说明](README.upstream.md) · [模型权重](https://huggingface.co/sand-ai/MAGI-2-preview) · [许可证](LICENSE)

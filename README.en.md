@@ -195,6 +195,16 @@ bash scripts/run_sm120.sh balanced --moe fp8 --attn-proj int8-row --attention fa
 bash scripts/run_sm120.sh balanced --ep ep4-tp2 --output output/ep4-tp2
 ```
 
+### 6.1 Integration Overview: Distill LoRA and Offline Quantization Repositories
+
+When combining this runtime with **8-NFE step-distilled LoRA** and **offline low-precision quantization (NVFP4 / FP8)**, note the three-repository responsibilities and current boundaries below (this is an integration overview rather than a published drop-in 8-NFE CLI preset):
+
+1. **Download and merge the 8-NFE LoRA (Python API)**: Fetch [`feifeibear/MAGI-2-Preview-Distill-LoRA`](https://huggingface.co/feifeibear/MAGI-2-Preview-Distill-LoRA) from Hugging Face and merge via the single official Python helper `magi2_distill.merge_lora` (`merge_lora_into_base_model` / `merge_lora_into_state_dict`; no standalone CLI entry point) in [`MAGI-2-Preview-Distill`](https://github.com/feifeibear/MAGI-2-Preview-Distill). Do not duplicate merge logic here. Exporting merged weights to a full sharded BF16 checkpoint directory for offline quantization is an explicit step.
+2. **Offline quantization & packing (optional)**: Run [`MAGI-2-Preview-Quant`](https://github.com/feifeibear/MAGI-2-Preview-Quant) on a base or exported merged BF16 directory (`QUANT_FORMAT_VERSION = "1.0"`).
+3. **Online runtime boundaries (important)**:
+   - **Merging LoRA does NOT automatically switch the presets above to single-branch 8-NFE**: the `main` presets (`balanced`, `usp-ep4-bf16`, `mixed4`, etc.) remain standard 100+5 step CFG runs; 8-NFE inference additionally requires an explicit single-branch (no-CFG) Euler sampler using the frozen 9-knot `get_8nfe_sigmas(shift=7.0)` schedule.
+   - **Loading offline-packed `MAGI-2-Preview-Quant` checkpoints**: Experimental online loader support is staged in [Draft PR #1](https://github.com/feifeibear/MAGI-2-Preview-SM120/pull/1) and remains unmerged pending full quality and regression validation.
+
 ## 7. Source and License
 
 Based on SandAI's MAGI-2 Preview commit `f68a0f9bbccbea56e0177a9bd912abc3b18ffe61` with SM120 kernels and PyTorch 2.8 eager compatibility updates. Licensed under Apache-2.0; model weights are distributed separately. [Upstream source](https://github.com/SandAI-org/MAGI-2-preview/tree/f68a0f9bbccbea56e0177a9bd912abc3b18ffe61) · [Upstream README](README.upstream.md) · [Model weights](https://huggingface.co/sand-ai/MAGI-2-preview) · [License](LICENSE)
