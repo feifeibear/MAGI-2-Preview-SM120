@@ -207,6 +207,23 @@ bash scripts/run_sm120.sh balanced --ep ep4-tp2 --output output/ep4-tp2
    - **合并 LoRA 不会自动把上文预设切换为单分支 8-NFE**：当前 `main` 分支预设（`balanced`、`usp-ep4-bf16`、`mixed4` 等）仍面向标准 100+5 步 CFG 推理；执行 8-NFE 蒸馏推理还必须显式启用使用 `get_8nfe_sigmas(shift=7.0)`（冻结 9 节点）的单分支无 CFG 采样路径。
    - **加载 `MAGI-2-Preview-Quant` 离线打包权重**：对应在线加载器与实验性运行时适配正在 [Draft PR #1](https://github.com/feifeibear/MAGI-2-Preview-SM120/pull/1) 中迭代，待完整质量、精度与回归验证通过后再合入 `main`。
 
+
+### 6.2 `540p / 15s` 8-NFE 实验性实时化探索与可移植审计框架（实测与边界）
+
+在 **8× NVIDIA RTX PRO 6000 Blackwell（SM120）** 上，围绕 `540p（896×512）/ 15s / 8-NFE / non-Refiner`（NVFP4-4over6 + FP8 通信 + CP8/EP4）开展了多阶段工程探索，并在 [`bench/m1_realtime/`](bench/m1_realtime/README.md) 提供可移植基准、红线审计与多 rank 共识框架（宿主机容器封套、超时/CID 清理与 SMI 门控不随公版提供）：
+
+1. **历史优化阶段概览（跨评测版本，非单一连续控制曲线）**：`v2.5` 基线 `19.13 s` → `v2.5` GPU 文本编码器 `15.95 s` → `v2.5` GPU VAE `15.49 s`。
+2. **同版本严格配对 A/B（`n=3` 单提示词暖请求 P50）**：
+   - `v2.6.1`（`Text=gpu, VAE=gpu, PRE_EC=1, PRE_GC=1`）：`FUSE_QKV=0` `15.538 s` vs `FUSE_QKV=1` `15.516 s`（`-22 ms`，未采纳，默认保持 `0`）；
+   - `v2.7.1`（`Text=gpu, VAE=gpu, FUSE_QKV=0, PRE_GC=1`）：`PRE_EC=1` `15.631 s` vs `PRE_EC=0` `15.168 s`（`-463 ms`）；
+   - `v2.8`（`Text=gpu, VAE=gpu, FUSE_QKV=0, PRE_EC=0`）：`PRE_GC=1` `15.169 s` vs `PRE_GC=0` `14.523 s`（`-646 ms`）。
+3. **首轮多提示词稳定性扩展（`v2.9.4`，12 prompts × 2 seeds = 24 条 post-cold 请求，`Text=gpu, VAE=gpu, PRE_EC=0, PRE_GC=0, FUSE_QKV=0`）**：
+   `25/25` 执行合格、`0` 次 allocator retry/OOM、8 卡峰值 reserved `75.25 GiB`；实测 **P50 `14.80 s`**、**P95 `15.09 s`**、**Max `15.26 s`**、**`22/24 < 15.00 s`**（仅 2 条文字密集场景请求超过 `15.00 s`：`15.12 s` 与 `15.26 s`；属有限样本，无 Refiner、无人工盲评与同规格 BF16 质量基线）。
+4. **失败披露与 CPU-Only / Experimental 边界（重要）**：
+   - `v2.9.7` Arm A（`legacy_float32`）在 GPU 实测中于首条冷请求后超时失败（`rc=124`），本地 CPU 复现暴露了非零 rank 混用子计时边界导致控制流分叉的缺陷；
+   - 本分支收录的 `v2.9.8` 多 rank 共识修复与实验性 `uint8_hist_exact` 视频审计**目前仅通过纯 CPU 单元测试验证，尚未在目标机 GPU 重放**，不构成 GPU 挂起修复验证或最终实时/质量验收；默认配置保持保守（`legacy_float32`、`GC=1`、`PRE_EC=1`、`FUSE_QKV=0`）；
+   - 在 `main` 分支上直接调用 GPU 量化或 LoRA 候选会 fail-closed 提示所需依赖（在线量化加载依赖仍为 OPEN Draft 的 [PR #1](https://github.com/feifeibear/MAGI-2-Preview-SM120/pull/1) `12141880`，LoRA 验证依赖 `MAGI-2-Preview-Distill`）。
+
 ## 七、来源与许可证
 
 模型代码基于 SandAI 的 MAGI-2 Preview 提交 `f68a0f9bbccbea56e0177a9bd912abc3b18ffe61`。本仓库已合入 SM120 算子和 PyTorch 2.8 eager 兼容修改。代码使用 Apache-2.0 许可证，模型权重另行获取。[上游源码](https://github.com/SandAI-org/MAGI-2-preview/tree/f68a0f9bbccbea56e0177a9bd912abc3b18ffe61) · [原版使用说明](README.upstream.md) · [模型权重](https://huggingface.co/sand-ai/MAGI-2-preview) · [许可证](LICENSE)
