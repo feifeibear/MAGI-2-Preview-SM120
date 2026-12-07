@@ -56,7 +56,10 @@
 | `mixed4` · QK/PV 均为 INT8 | 424.18 s | 2.73× | 563.90 s | 7.71 s | 301.93 s | 2.939 | 85.45 s | 24.42 s | 22.18%–22.32% | 0.8451 / 20.72 dB | 0.7719 / 0.709 |
 | `mfu` · BF16 attention (CP8/EP8) | 480.19 s | 2.41× | 549.76 s | 63.43 s | 298.21 s | 2.909 | 89.62 s | 24.47 s | 41.46%–41.69% | 0.8283 / 20.50 dB | 0.777 / 0.723 |
 | **`usp-ep4-bf16` · FA2 / FP8 MoE** | **397.19 s** | **2.92×** | **532.45 s** | **15.57 s** | **266.24 s** | **2.590** | **85.67 s** | **24.60 s** | **46.57%–46.82%** | **0.8335 / 19.99 dB** | **0.8032 / 0.642** |
+| **蒸馏后 `8-NFE + SM120`**（合并 [`lora_v2_8nfe.pt`](https://huggingface.co/feifeibear/MAGI-2-Preview-Distill-LoRA) + FA2 + FP8 MoE + U8 + 双 EP4，单分支无 CFG Preview + 原生 5 步 CFG Refiner）† | **130.87 s** | **8.85×** *(vs `balanced` 2.52×)* | 240.35 s *(请求 1 含冷编译)* | **5.37 s** | **11.14 s** *(8 NFE)* | **1.393** *(8 步均)* | **84.62 s** *(占 64.7%)* | **24.73 s** *(+ 3.47 s 封装)* | — | *待 1080p 人工盲评* | *待 1080p 人工听评* |
 
+> †注：**蒸馏后 `8-NFE + SM120`** 行在同一 1080p/10s 任务（`assets/sample_000.txt`、`seed=42`、`1920×1088` 249 帧 @ 25 fps + AAC 44.1 kHz）下于 **8× RTX PRO 6000 Blackwell** 实测（模型权重来自 [`MAGI-2-Preview-Distill`](https://github.com/feifeibear/MAGI-2-Preview-Distill) 224 层原位合并；完整请求含 `1.54 s` Preview→Refiner 切换与 `3.47 s` 写盘封装，单卡峰值 `36.93 GiB` alloc / `55.81 GiB` reserved）。Preview 去噪由 `434.34 s`（`baseline`）/ `206.15 s`（`balanced`）降至 **`11.14 s`**（提速 `39.0×` / `18.5×`）；当前 1080p 剩余主瓶颈为未蒸馏的 5 步 CFG Refiner（`84.62 s`，占 64.7%）与 VAE 解码（`24.73 s`）。
+>
 > *注：`balanced + W8A8 + 固定累加` 的 Preview 100 步实际比 `balanced` 略快（205.82 s vs 206.15 s），完整请求多出的 ~49 s 出现在“进入 Preview 前”阶段（57.71 s vs 8.08 s），该段未进一步分项，不能归因于专家或投影算子。
 
 ![各阶段耗时，单位为秒](assets/latency-stages.svg)
