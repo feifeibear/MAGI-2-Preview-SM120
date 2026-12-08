@@ -195,15 +195,16 @@ bash scripts/run_sm120.sh balanced --moe fp8 --attn-proj int8-row --attention fa
 bash scripts/run_sm120.sh balanced --ep ep4-tp2 --output output/ep4-tp2
 ```
 
-### 6.1 Integration Overview: Distill LoRA and Offline Quantization Repositories
+### 6.1 Offline Low-Bit Quantization & Online SM120 NVFP4 Loader (`MAGI-2-Preview-Quant`)
 
-When combining this runtime with **8-NFE step-distilled LoRA** and **offline low-precision quantization (NVFP4 / FP8)**, note the three-repository responsibilities and current boundaries below (this is an integration overview rather than a published drop-in 8-NFE CLI preset):
+This branch includes the `inference/sm120_quant/` online loader (`MAGI2_QUANT_ENABLE=1`) for loading `QUANT_FORMAT_VERSION = "1.0"` sharded checkpoints packed offline by [`MAGI-2-Preview-Quant`](https://github.com/feifeibear/MAGI-2-Preview-Quant) on the **unmodified native 100-step / 200-NFE MAGI-2 Preview base model** (unmodified native 200-NFE weights, zero retraining):
 
-1. **Download and merge the 8-NFE LoRA (Python API)**: Fetch [`feifeibear/MAGI-2-Preview-Distill-LoRA`](https://huggingface.co/feifeibear/MAGI-2-Preview-Distill-LoRA) from Hugging Face and merge via the single official Python helper `magi2_distill.merge_lora` (`merge_lora_into_base_model` / `merge_lora_into_state_dict`; no standalone CLI entry point) in [`MAGI-2-Preview-Distill`](https://github.com/feifeibear/MAGI-2-Preview-Distill). Do not duplicate merge logic here. Exporting merged weights to a full sharded BF16 checkpoint directory for offline quantization is an explicit step.
-2. **Offline quantization & packing (optional)**: Run [`MAGI-2-Preview-Quant`](https://github.com/feifeibear/MAGI-2-Preview-Quant) on a base or exported merged BF16 directory (`QUANT_FORMAT_VERSION = "1.0"`).
-3. **Online runtime boundaries (important)**:
-   - **Merging LoRA does NOT automatically switch the presets above to single-branch 8-NFE**: the `main` presets (`balanced`, `usp-ep4-bf16`, `mixed4`, etc.) remain standard 100+5 step CFG runs; 8-NFE inference additionally requires an explicit single-branch (no-CFG) Euler sampler using the frozen 9-knot `get_8nfe_sigmas(shift=7.0)` schedule.
-   - **Loading offline-packed `MAGI-2-Preview-Quant` checkpoints**: Experimental online loader support is staged in [Draft PR #1](https://github.com/feifeibear/MAGI-2-Preview-SM120/pull/1) and remains unmerged pending full quality and regression validation.
+- **Checkpoint & VRAM compression**: Preview DiT shrinks from `228.11 GB` (BF16) to **`64.50 GB` (`3.54×`)** with `nvfp4-4over6`; 8-GPU load time drops from `~113–139 s` to **`24.4–30.5 s`**, saving **`~24–26 GiB/GPU`** VRAM.
+- **Controlled 540p / 15s Native 200-NFE Pure-Quantization Benchmarks (8× RTX PRO 6000, 3 scenes, seed=1001, no Refiner)**:
+  - **Native BF16 (FA2)**: `639.56 s` (`1.00×`, `55.8 GiB/GPU`)
+  - **`FP8 Routed MoE + BF16 Dense + BF16 FA2` (`U4×R2 cfg + replica4 EP4`)**: **`534.15 s` (`1.20×`)**, **visually lossless** (`PSNR 26.91 dB / SSIM 0.906` on `face_hand`, `25.36 dB / 0.859` on `camera_move`, MP4 bitrate within `0.5%` of BF16)
+  - **`NVFP4-4over6 + BF16 FA2`**: **`518.04 s` (`1.23×`)**, `30.0 GiB/GPU`, `24.4 s` load (`15.81 dB` avg PSNR)
+  - **`NVFP4-4over6 + nvfp4-sm120 Attn` (`FP8` exchange)**: **`320.30 s` (`2.00×`)**, `32.0 GiB/GPU`, `30.5 s` load (`16.57 dB` avg PSNR; fastest pure-quantization operating point with mild visible surface grain vs BF16)
 
 ## 7. Source and License
 

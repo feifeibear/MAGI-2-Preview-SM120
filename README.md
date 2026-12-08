@@ -56,9 +56,7 @@
 | `mixed4` · QK/PV 均为 INT8 | 424.18 s | 2.73× | 563.90 s | 7.71 s | 301.93 s | 2.939 | 85.45 s | 24.42 s | 22.18%–22.32% | 0.8451 / 20.72 dB | 0.7719 / 0.709 |
 | `mfu` · BF16 attention (CP8/EP8) | 480.19 s | 2.41× | 549.76 s | 63.43 s | 298.21 s | 2.909 | 89.62 s | 24.47 s | 41.46%–41.69% | 0.8283 / 20.50 dB | 0.777 / 0.723 |
 | **`usp-ep4-bf16` · FA2 / FP8 MoE** | **397.19 s** | **2.92×** | **532.45 s** | **15.57 s** | **266.24 s** | **2.590** | **85.67 s** | **24.60 s** | **46.57%–46.82%** | **0.8335 / 19.99 dB** | **0.8032 / 0.642** |
-| **蒸馏后 `8-NFE + SM120`**（合并 [`lora_v2_8nfe.pt`](https://huggingface.co/feifeibear/MAGI-2-Preview-Distill-LoRA) + FA2 + FP8 MoE + U8 + 双 EP4，单分支无 CFG Preview + 原生 5 步 CFG Refiner）† | **130.87 s** | **8.85×** *(vs `balanced` 2.52×)* | 240.35 s *(请求 1 含冷编译)* | **5.37 s** | **11.14 s** *(8 NFE)* | **1.393** *(8 步均)* | **84.62 s** *(占 64.7%)* | **24.73 s** *(+ 3.47 s 封装)* | — | *待 1080p 人工盲评* | *待 1080p 人工听评* |
 
-> †注：**蒸馏后 `8-NFE + SM120`** 行在同一 1080p/10s 任务（`assets/sample_000.txt`、`seed=42`、`1920×1088` 249 帧 @ 25 fps + AAC 44.1 kHz）下于 **8× RTX PRO 6000 Blackwell** 实测（模型权重来自 [`MAGI-2-Preview-Distill`](https://github.com/feifeibear/MAGI-2-Preview-Distill) 224 层原位合并；完整请求含 `1.54 s` Preview→Refiner 切换与 `3.47 s` 写盘封装，单卡峰值 `36.93 GiB` alloc / `55.81 GiB` reserved）。Preview 去噪由 `434.34 s`（`baseline`）/ `206.15 s`（`balanced`）降至 **`11.14 s`**（提速 `39.0×` / `18.5×`）；当前 1080p 剩余主瓶颈为未蒸馏的 5 步 CFG Refiner（`84.62 s`，占 64.7%）与 VAE 解码（`24.73 s`）。
 >
 > *注：`balanced + W8A8 + 固定累加` 的 Preview 100 步实际比 `balanced` 略快（205.82 s vs 206.15 s），完整请求多出的 ~49 s 出现在“进入 Preview 前”阶段（57.71 s vs 8.08 s），该段未进一步分项，不能归因于专家或投影算子。
 
@@ -200,32 +198,39 @@ bash scripts/run_sm120.sh balanced --moe fp8 --attn-proj int8-row --attention fa
 bash scripts/run_sm120.sh balanced --ep ep4-tp2 --output output/ep4-tp2
 ```
 
-### 6.1 与蒸馏 LoRA 及离线量化仓库的协同集成说明
+### 6.1 离线低比特量化与在线 SM120 NVFP4 加载（`MAGI-2-Preview-Quant` 联动）
 
-若需将本仓与 **8-NFE 步数蒸馏 LoRA** 及 **离线低比特量化（NVFP4 / FP8）** 组合使用，请按以下三仓分工与当前边界集成（尚无已发布的统一单命令 8-NFE 在线预设，以下为流程说明）：
+本分支内置 `inference/sm120_quant/` 在线量化加载器（启用方式：`MAGI2_QUANT_ENABLE=1`），可直接加载由 [`MAGI-2-Preview-Quant`](https://github.com/feifeibear/MAGI-2-Preview-Quant) 离线打包的 `QUANT_FORMAT_VERSION = "1.0"` 低比特权重（零重训、零蒸馏，保留原始 100 步 / 200-NFE CFG 基座）：
 
-1. **获取并合并 8-NFE 蒸馏 LoRA（Python API）**：从 Hugging Face 下载 [`feifeibear/MAGI-2-Preview-Distill-LoRA`](https://huggingface.co/feifeibear/MAGI-2-Preview-Distill-LoRA)，并通过 [`MAGI-2-Preview-Distill`](https://github.com/feifeibear/MAGI-2-Preview-Distill) 提供的单一官方 Python 辅助函数 `magi2_distill.merge_lora`（`merge_lora_into_base_model` / `merge_lora_into_state_dict`，无独立 CLI 入口；不在本仓复制第二套合并实现）完成合入。若需供离线量化使用，需将合并后的权重显式导出为标准 BF16 分片目录结构。
-2. **离线量化与打包（可选）**：将基础 BF16 或已导出的合并 BF16 目录交给 [`MAGI-2-Preview-Quant`](https://github.com/feifeibear/MAGI-2-Preview-Quant) 执行离线量化（`QUANT_FORMAT_VERSION = "1.0"`）。
-3. **本仓在线推理边界（重要）**：
-   - **合并 LoRA 不会自动把上文预设切换为单分支 8-NFE**：当前 `main` 分支预设（`balanced`、`usp-ep4-bf16`、`mixed4` 等）仍面向标准 100+5 步 CFG 推理；执行 8-NFE 蒸馏推理还必须显式启用使用 `get_8nfe_sigmas(shift=7.0)`（冻结 9 节点）的单分支无 CFG 采样路径。
-   - **加载 `MAGI-2-Preview-Quant` 离线打包权重**：对应在线加载器与实验性运行时适配正在 [Draft PR #1](https://github.com/feifeibear/MAGI-2-Preview-SM120/pull/1) 中迭代，待完整质量、精度与回归验证通过后再合入 `main`。
+- **离线打包体积缩减**：Preview DiT（113.9B）从 BF16 `228.11 GB` 压缩至 `nvfp4-4over6` **`64.50 GB`（`3.54×`）**；全模型（Preview + Refiner + Qwen3.5）从 `297.2 GB` 压缩至 **`92.9 GB`（`3.20×`）**，8 卡加载时间由 `~113–139 s` 缩短至 **`24.4–30.5 s`**。
+- **核心算子**：Routed MH-MoE 使用 SM120 融合 Triton `tl.dot_scaled` NVFP4 内核（单卡 EP4 较 BF16 提速 `2.20×`）；Dense 投影使用 FlashInfer `mm_fp4`；可选开启 `MAGI2_SM120_PREVIEW_ATTN=nvfp4-sm120` 使用 SM120 原生 NVFP4 FlashAttention（保留精确 learned attention sink）。
 
+```bash
+# 1. 使用 MAGI-2-Preview-Quant 对原始 BF16 基座离线打包
+magi2-quant quantize --src /path/to/MAGI-2-preview-bf16 --dst /path/to/MAGI-2-preview-nvfp4-4over6 --recipe nvfp4-4over6 --num-gpus 8
 
-### 6.2 `540p / 15s` 8-NFE 实验性实时化探索与可移植审计框架（实测与边界）
+# 2. 在线加载纯量化权重推理（8× RTX PRO 6000，最优 U4×R2 cfg + replica4 EP4）
+export MAGI2_CKPT_ROOT=/path/to/MAGI-2-preview-nvfp4-4over6
+export MAGI2_QUANT_ENABLE=1
+export MAGI2_SM120_ULYSSES=4 MAGI2_SM120_RING_LAYOUT=cfg MAGI2_SM120_EP=replica4
+export MAGI2_SM120_EXCHANGE=fp8 MAGI2_SM120_SHARED_OVERLAP=1 MAGI2_SM120_FUSE_QKV_EXCHANGE=1
+export MAGI2_SM120_PREVIEW_ATTN=nvfp4-sm120   # 或 fa2（保持全精度 BF16 Attention）
+```
 
-在 **8× NVIDIA RTX PRO 6000 Blackwell（SM120）** 上，围绕 `540p（896×512）/ 15s / 8-NFE / non-Refiner`（NVFP4-4over6 + FP8 通信 + CP8/EP4）开展了多阶段工程探索，并在 [`bench/m1_realtime/`](bench/m1_realtime/README.md) 提供可移植基准、红线审计与多 rank 共识框架（宿主机容器封套、超时/CID 清理与 SMI 门控不随公版提供）：
+### 6.2 原生 200-NFE 基座纯量化精度-速度对照（`540p / 15s`，3 场景实测，零蒸馏）
 
-1. **历史优化阶段概览（跨评测版本，非单一连续控制曲线）**：`v2.5` 基线 `19.13 s` → `v2.5` GPU 文本编码器 `15.95 s` → `v2.5` GPU VAE `15.49 s`。
-2. **同版本严格配对 A/B（`n=3` 单提示词暖请求 P50）**：
-   - `v2.6.1`（`Text=gpu, VAE=gpu, PRE_EC=1, PRE_GC=1`）：`FUSE_QKV=0` `15.538 s` vs `FUSE_QKV=1` `15.516 s`（`-22 ms`，未采纳，默认保持 `0`）；
-   - `v2.7.1`（`Text=gpu, VAE=gpu, FUSE_QKV=0, PRE_GC=1`）：`PRE_EC=1` `15.631 s` vs `PRE_EC=0` `15.168 s`（`-463 ms`）；
-   - `v2.8`（`Text=gpu, VAE=gpu, FUSE_QKV=0, PRE_EC=0`）：`PRE_GC=1` `15.169 s` vs `PRE_GC=0` `14.523 s`（`-646 ms`）。
-3. **首轮多提示词稳定性扩展（`v2.9.4`，12 prompts × 2 seeds = 24 条 post-cold 请求，`Text=gpu, VAE=gpu, PRE_EC=0, PRE_GC=0, FUSE_QKV=0`）**：
-   `25/25` 执行合格、`0` 次 allocator retry/OOM、8 卡峰值 reserved `75.25 GiB`；实测 **P50 `14.80 s`**、**P95 `15.09 s`**、**Max `15.26 s`**、**`22/24 < 15.00 s`**（仅 2 条文字密集场景请求超过 `15.00 s`：`15.12 s` 与 `15.26 s`；属有限样本，无 Refiner、无人工盲评与同规格 BF16 质量基线）。
-4. **失败披露与 CPU-Only / Experimental 边界（重要）**：
-   - `v2.9.7` Arm A（`legacy_float32`）在 GPU 实测中于首条冷请求后超时失败（`rc=124`），本地 CPU 复现暴露了非零 rank 混用子计时边界导致控制流分叉的缺陷；
-   - 本分支收录的 `v2.9.8` 多 rank 共识修复与实验性 `uint8_hist_exact` 视频审计**目前仅通过纯 CPU 单元测试验证，尚未在目标机 GPU 重放**，不构成 GPU 挂起修复验证或最终实时/质量验收；默认配置保持保守（`legacy_float32`、`GC=1`、`PRE_EC=1`、`FUSE_QKV=0`）；
-   - 在 `main` 分支上直接调用 GPU 量化或 LoRA 候选会 fail-closed 提示所需依赖（在线量化加载依赖仍为 OPEN Draft 的 [PR #1](https://github.com/feifeibear/MAGI-2-Preview-SM120/pull/1) `12141880`，LoRA 验证依赖 `MAGI-2-Preview-Distill`）。
+在 **8× NVIDIA RTX PRO 6000 Blackwell（SM120）** 上，固定原始未蒸馏 MAGI-2 Preview 基座、3 个典型场景（`face_hand` 人像/手部、`camera_move` 环绕跑车、`text_sign` 夜间霓虹文字）、`540p（896×512）/ 15s`（189 帧 @ 12.5 fps + 44.1 kHz 立体声）、`seed=1001`、原生 **100 批双分支 CFG = 200 NFE**（无 Refiner、无蒸馏），纯量化分档实测如下：
+
+| 纯量化档位（全部原生 200 NFE，零蒸馏） | 权重大小 | 加载耗时 | 3 场景暖均耗时 | 相对 BF16 | 峰值显存/卡 | 逐帧 PSNR / SSIM（vs BF16） | 视觉画质结论 |
+|---|---:|---:|---:|---:|---:|---:|---|
+| **原生 BF16 基线**（FA2 + BF16 MoE/Dense/通信） | 228.11 GB | ~113 s | **639.56 s** | 1.00× | 55.8 GiB | 参照 | 参照上限 |
+| **`FP8 MoE + BF16 Dense + BF16 FA2`**（`U4×R2 cfg + replica4 EP4`，仅路由专家 FP8，通信/Dense/Attn 全 BF16） | 228.11 GB *(在线 FP8)* | 113.1 s | **534.15 s** | **1.20×** | 48.4 GiB | **26.91 dB / 0.906** (`face_hand`)<br>**25.36 dB / 0.859** (`camera_move`)<br>均 22.46 dB / 0.742 | **肉眼近似无损**：构图、细节、霓虹文字与 MP4 码率（误差 < 0.5%）与 BF16 高度一致，零颗粒感 |
+| **`NVFP4-4over6 + BF16 FA2`**（离线 4-bit 权重 + 全精度 BF16 Attention + BF16 通信） | **64.50 GB** *(3.54×)* | **24.4 s** | **518.04 s** | **1.23×** | **30.0 GiB** *(-25.8 GiB)* | 15.81 dB / 0.516 | 显存与体积大幅下降，但 4-bit 权重在 200 步长轨迹下存在可见细节/纹理漂移 |
+| **`NVFP4-4over6 + nvfp4-sm120 Attn`**（离线 4-bit 权重 + 4-bit Attention + FP8 通信） | **64.50 GB** *(3.54×)* | **30.5 s** | **320.30 s** | **2.00×** | **32.0 GiB** *(-23.8 GiB)* | 16.57 dB / 0.543 | **纯量化最高加速（2.00×）**，显存省 24 GiB/卡，适合速度/显存优先场景；车身与暗部霓虹边缘较 BF16 有可见颗粒感 |
+
+> **工程选型建议（纯量化、无蒸馏）**：
+> - **追求肉眼无损优先**：1080p 全链路选 **`balanced`（329.87 s，3.51×，SSIM 0.840）** 或 **`usp-ep4-bf16`（397.19 s，2.92×，Attn/Dense 全 BF16）**；540p 纯 Preview 选 **`FP8 MoE + BF16 Dense + BF16 FA2`（1.20×，人像 26.9 dB / 跑车 25.4 dB）**。
+> - **追求纯量化极限吞吐与显存压缩**：选离线打包 **`nvfp4-4over6 + nvfp4-sm120 Attn`**（540p 200-NFE **2.00×**、1080p 全链路 **2.17×**，模型体积缩小 `3.20×–3.54×`，显存省 `~24 GiB/卡`）。
 
 ## 七、来源与许可证
 

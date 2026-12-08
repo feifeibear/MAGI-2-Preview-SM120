@@ -883,7 +883,7 @@ class FlowUniPCMultistepScheduler(SchedulerMixin, ConfigMixin):
             if order == 2:
                 rhos_p = torch.tensor([0.5], dtype=x.dtype, device=device)
             else:
-                rhos_p = torch.linalg.solve(R[:-1, :-1], b[:-1]).to(device).to(x.dtype)  # type: ignore
+                rhos_p = torch.linalg.solve(R[:-1, :-1].cpu().double(), b[:-1].cpu().double()).to(device=device, dtype=x.dtype)  # type: ignore
         else:
             D1s = None
 
@@ -1025,7 +1025,7 @@ class FlowUniPCMultistepScheduler(SchedulerMixin, ConfigMixin):
         if order == 1:
             rhos_c = torch.tensor([0.5], dtype=x.dtype, device=device)
         else:
-            rhos_c = torch.linalg.solve(R, b).to(device).to(x.dtype)
+            rhos_c = torch.linalg.solve(R.cpu().double(), b.cpu().double()).to(device=device, dtype=x.dtype)
 
         if self.predict_x0:
             x_t_ = sigma_t / sigma_s0 * x - alpha_t * h_phi_1 * m0

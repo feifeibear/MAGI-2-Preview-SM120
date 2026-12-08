@@ -106,10 +106,21 @@ def _load_samples(path: str) -> list[dict]:
 
 
 def _init_distributed(config: Magi2Config):
+    local_rank = int(os.environ.get("LOCAL_RANK", "0"))
+    if torch.cuda.is_available():
+        torch.cuda.set_device(local_rank)
     if not dist.is_initialized():
-        dist.init_process_group(backend=config.engine_config.distributed_backend)
+        init_kwargs = {"backend": config.engine_config.distributed_backend}
+        if config.engine_config.distributed_backend == "nccl" and torch.cuda.is_available():
+            init_kwargs["device_id"] = torch.device(f"cuda:{local_rank}")
+        try:
+            dist.init_process_group(**init_kwargs)
+        except TypeError:
+            init_kwargs.pop("device_id", None)
+            dist.init_process_group(**init_kwargs)
     local_rank = int(os.environ.get("LOCAL_RANK", dist.get_rank()))
-    torch.cuda.set_device(local_rank)
+    if torch.cuda.is_available():
+        torch.cuda.set_device(local_rank)
     initialize_model_parallel(
         cp_size=config.engine_config.cp_size,
         distributed_timeout_minutes=config.engine_config.distributed_timeout_minutes,
@@ -156,6 +167,10 @@ def main():
         _enable_deterministic(config.engine_config.seed)
 
     _init_distributed(config)
+
+    if os.environ.get("MAGI2_QUANT_ENABLE", "0") == "1":
+        from inference.sm120_quant import install_magi2_quant_runtime
+        install_magi2_quant_runtime()
 
     from inference.pipeline.pipeline import Magi2Pipeline
     pipeline = Magi2Pipeline(config)
