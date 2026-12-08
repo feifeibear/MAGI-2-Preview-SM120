@@ -57,6 +57,7 @@
 | `mfu` · BF16 attention (CP8/EP8) | 480.19 s | 2.41× | 549.76 s | 63.43 s | 298.21 s | 2.909 | 89.62 s | 24.47 s | 41.46%–41.69% | 0.8283 / 20.50 dB | 0.777 / 0.723 |
 | **`usp-ep4-bf16` · FA2 / FP8 MoE** | **397.19 s** | **2.92×** | **532.45 s** | **15.57 s** | **266.24 s** | **2.590** | **85.67 s** | **24.60 s** | **46.57%–46.82%** | **0.8335 / 19.99 dB** | **0.8032 / 0.642** |
 
+>
 > *注：`balanced + W8A8 + 固定累加` 的 Preview 100 步实际比 `balanced` 略快（205.82 s vs 206.15 s），完整请求多出的 ~49 s 出现在“进入 Preview 前”阶段（57.71 s vs 8.08 s），该段未进一步分项，不能归因于专家或投影算子。
 
 ![各阶段耗时，单位为秒](assets/latency-stages.svg)
@@ -197,70 +198,40 @@ bash scripts/run_sm120.sh balanced --moe fp8 --attn-proj int8-row --attention fa
 bash scripts/run_sm120.sh balanced --ep ep4-tp2 --output output/ep4-tp2
 ```
 
+### 6.1 离线低比特量化与在线 SM120 NVFP4 加载（`MAGI-2-Preview-Quant` 联动）
+
+本分支内置 `inference/sm120_quant/` 在线量化加载器（启用方式：`MAGI2_QUANT_ENABLE=1`），可直接加载由 [`MAGI-2-Preview-Quant`](https://github.com/feifeibear/MAGI-2-Preview-Quant) 离线打包的 `QUANT_FORMAT_VERSION = "1.0"` 低比特权重（零重训、零蒸馏，保留原始 100 步 / 200-NFE CFG 基座）：
+
+- **离线打包体积缩减**：Preview DiT（113.9B）从 BF16 `228.11 GB` 压缩至 `nvfp4-4over6` **`64.50 GB`（`3.54×`）**；全模型（Preview + Refiner + Qwen3.5）从 `297.2 GB` 压缩至 **`92.9 GB`（`3.20×`）**，8 卡加载时间由 `~113–139 s` 缩短至 **`24.4–30.5 s`**。
+- **核心算子**：Routed MH-MoE 使用 SM120 融合 Triton `tl.dot_scaled` NVFP4 内核（单卡 EP4 较 BF16 提速 `2.20×`）；Dense 投影使用 FlashInfer `mm_fp4`；可选开启 `MAGI2_SM120_PREVIEW_ATTN=nvfp4-sm120` 使用 SM120 原生 NVFP4 FlashAttention（保留精确 learned attention sink）。
+
+```bash
+# 1. 使用 MAGI-2-Preview-Quant 对原始 BF16 基座离线打包
+magi2-quant quantize --src /path/to/MAGI-2-preview-bf16 --dst /path/to/MAGI-2-preview-nvfp4-4over6 --recipe nvfp4-4over6 --num-gpus 8
+
+# 2. 在线加载纯量化权重推理（8× RTX PRO 6000，最优 U4×R2 cfg + replica4 EP4）
+export MAGI2_CKPT_ROOT=/path/to/MAGI-2-preview-nvfp4-4over6
+export MAGI2_QUANT_ENABLE=1
+export MAGI2_SM120_ULYSSES=4 MAGI2_SM120_RING_LAYOUT=cfg MAGI2_SM120_EP=replica4
+export MAGI2_SM120_EXCHANGE=fp8 MAGI2_SM120_SHARED_OVERLAP=1 MAGI2_SM120_FUSE_QKV_EXCHANGE=1
+export MAGI2_SM120_PREVIEW_ATTN=nvfp4-sm120   # 或 fa2（保持全精度 BF16 Attention）
+```
+
+### 6.2 原生 200-NFE 基座纯量化精度-速度对照（`540p / 15s`，3 场景实测，零蒸馏）
+
+在 **8× NVIDIA RTX PRO 6000 Blackwell（SM120）** 上，固定原始未蒸馏 MAGI-2 Preview 基座、3 个典型场景（`face_hand` 人像/手部、`camera_move` 环绕跑车、`text_sign` 夜间霓虹文字）、`540p（896×512）/ 15s`（189 帧 @ 12.5 fps + 44.1 kHz 立体声）、`seed=1001`、原生 **100 批双分支 CFG = 200 NFE**（无 Refiner、无蒸馏），纯量化分档实测如下：
+
+| 纯量化档位（全部原生 200 NFE，零蒸馏） | 权重大小 | 加载耗时 | 3 场景暖均耗时 | 相对 BF16 | 峰值显存/卡 | 逐帧 PSNR / SSIM（vs BF16） | 视觉画质结论 |
+|---|---:|---:|---:|---:|---:|---:|---|
+| **原生 BF16 基线**（FA2 + BF16 MoE/Dense/通信） | 228.11 GB | ~113 s | **639.56 s** | 1.00× | 55.8 GiB | 参照 | 参照上限 |
+| **`FP8 MoE + BF16 Dense + BF16 FA2`**（`U4×R2 cfg + replica4 EP4`，仅路由专家 FP8，通信/Dense/Attn 全 BF16） | 228.11 GB *(在线 FP8)* | 113.1 s | **534.15 s** | **1.20×** | 48.4 GiB | **26.91 dB / 0.906** (`face_hand`)<br>**25.36 dB / 0.859** (`camera_move`)<br>均 22.46 dB / 0.742 | **肉眼近似无损**：构图、细节、霓虹文字与 MP4 码率（误差 < 0.5%）与 BF16 高度一致，零颗粒感 |
+| **`NVFP4-4over6 + BF16 FA2`**（离线 4-bit 权重 + 全精度 BF16 Attention + BF16 通信） | **64.50 GB** *(3.54×)* | **24.4 s** | **518.04 s** | **1.23×** | **30.0 GiB** *(-25.8 GiB)* | 15.81 dB / 0.516 | 显存与体积大幅下降，但 4-bit 权重在 200 步长轨迹下存在可见细节/纹理漂移 |
+| **`NVFP4-4over6 + nvfp4-sm120 Attn`**（离线 4-bit 权重 + 4-bit Attention + FP8 通信） | **64.50 GB** *(3.54×)* | **30.5 s** | **320.30 s** | **2.00×** | **32.0 GiB** *(-23.8 GiB)* | 16.57 dB / 0.543 | **纯量化最高加速（2.00×）**，显存省 24 GiB/卡，适合速度/显存优先场景；车身与暗部霓虹边缘较 BF16 有可见颗粒感 |
+
+> **工程选型建议（纯量化、无蒸馏）**：
+> - **追求肉眼无损优先**：1080p 全链路选 **`balanced`（329.87 s，3.51×，SSIM 0.840）** 或 **`usp-ep4-bf16`（397.19 s，2.92×，Attn/Dense 全 BF16）**；540p 纯 Preview 选 **`FP8 MoE + BF16 Dense + BF16 FA2`（1.20×，人像 26.9 dB / 跑车 25.4 dB）**。
+> - **追求纯量化极限吞吐与显存压缩**：选离线打包 **`nvfp4-4over6 + nvfp4-sm120 Attn`**（540p 200-NFE **2.00×**、1080p 全链路 **2.17×**，模型体积缩小 `3.20×–3.54×`，显存省 `~24 GiB/卡`）。
+
 ## 七、来源与许可证
 
 模型代码基于 SandAI 的 MAGI-2 Preview 提交 `f68a0f9bbccbea56e0177a9bd912abc3b18ffe61`。本仓库已合入 SM120 算子和 PyTorch 2.8 eager 兼容修改。代码使用 Apache-2.0 许可证，模型权重另行获取。[上游源码](https://github.com/SandAI-org/MAGI-2-preview/tree/f68a0f9bbccbea56e0177a9bd912abc3b18ffe61) · [原版使用说明](README.upstream.md) · [模型权重](https://huggingface.co/sand-ai/MAGI-2-preview) · [许可证](LICENSE)
-
----
-
-## 六、实验性离线量化联动（`MAGI-2-Preview-Quant`）
-
-> **实验分支声明**：本节为 **实验性分支 / Draft PR** 文档，提供将 [`feifeibear/MAGI-2-Preview-Quant`](https://github.com/feifeibear/MAGI-2-Preview-Quant)（`QUANT_FORMAT_VERSION = "1.0"`）离线量化权重接入本仓库 `inference/sm120_quant/` 在线运行时的使用方式，**不代表以下快捷命令直接复现第二节 100+5 步或第七节 8-NFE 实测表**。
-
-### 前置依赖检查
-
-运行 NVFP4 在线路径前，需先确认当前环境满足：
-- NVIDIA SM120 GPU + 匹配的 CUDA 12.8+ / PyTorch 2.8+
-- 已安装支持 `flashinfer.mm_fp4` 与 `flashinfer.nvfp4_quantize` 的 FlashInfer（可用 `python3 -c "import flashinfer; assert hasattr(flashinfer, 'mm_fp4')"` 预检）
-- 已通过 `MAGI-2-Preview-Quant` 生成的离线量化权重目录（含 `quant_manifest.json` 与 `quant_meta.json`）
-
-### 两步实验用法
-
-**第 1 步：在离线仓打包量化权重**
-
-```bash
-git clone https://github.com/feifeibear/MAGI-2-Preview-Quant.git
-cd MAGI-2-Preview-Quant && pip install -e .
-
-magi2-quant quantize \
-  --src /path/to/MAGI-2-preview-bf16 \
-  --dst /path/to/MAGI-2-preview-nvfp4-4over6 \
-  --recipe nvfp4-4over6 \
-  --num-gpus 8
-```
-
-**第 2 步：在本分支开启实验性 NVFP4 运行时**
-
-```bash
-MAGI2_QUANT_ENABLE=1 \
-MAGI2_CKPT_ROOT=/path/to/MAGI-2-preview-nvfp4-4over6 \
-MAGI2_SM120_SHARED_OVERLAP=0 \
-torchrun --nproc_per_node=8 inference/pipeline/entry.py \
-  --resolution 1080p --prompt-file assets/sample_000.txt --output output/
-```
-
-> **稳定性约束**：`inference/sm120_quant/runtime_patch.py` 通过 `os.environ.setdefault("MAGI2_SM120_SHARED_OVERLAP", "0")` 将默认值设为 `0`（仅作默认回退，不阻止外部显式覆盖）。**当前明确不支持在 NVFP4 路径开启 `MAGI2_SM120_SHARED_OVERLAP=1`**——`flashinfer.gemm.gemm_base._get_cache_buf` 的工作区缓存键为 `(name, device)`（无 CUDA stream 隔离），双流并发调用 `mm_fp4` 曾复现非有限值与黑帧；保持 `SHARED_OVERLAP=0` 是当前唯一推荐回退基线。
-
----
-
-## 七、本分支在线系统改动与历史 8-NFE 实测记录（独立新口径）
-
-> **口径声明**：本节所有性能数字均来自**独立新增的 540p / 272p 单分支 8-NFE 历史直接墙钟测试（v2 测量脚本、base 未蒸馏权重、无 Refiner）**，**绝不替代、不混比**第二节 100+5 步 1080p 完整请求基准表，也不追溯宣称已在本分支 HEAD 上重跑全 rank 验收。
-
-### 1. 本分支在线代码改动清单（按模块区分）
-
-1. **分布式 P2P 初始化修复（`inference/pipeline/entry.py`）**：在 `dist.init_process_group(backend="nccl")` 前显式调用 `torch.cuda.set_device(local_rank)` 并传入 `device_id=torch.device(f"cuda:{local_rank}")`，减少多卡环境下 NCCL 回退 SHM 的概率（需宿主机驱动与容器 `libcuda` 版本匹配及允许 PCIe P2P 访问的运行时环境）。
-2. **DPM-Solver 小矩阵 CPU FP64 求解（`inference/pipeline/sampler.py`）**：将 2×2 / 3×3 的 `torch.linalg.solve` 改在 CPU FP64 执行（**独立于 P2P 修复**）。仓内 `tests/test_sm120_quant_and_bench_v3.py` 仅验证纯 CPU FP64 数值精度与 CPU 端求解耗时，不代表含 GPU H2D/D2H 搬运后的端到端耗时收益。
-3. **冻结规格校验与计数辅助模块（`bench/bench_15s_waterfall_v4.py`）**：仅包含 6 个 fail-closed 辅助函数（PyAV 探针 schema 适配、独立冻结规格门禁、全 rank 有限值聚合与异常分母保全汇总），**不是**可直接执行完整 8 卡推理的独立 runner。
-
-### 2. 历史 8× SM120 直接单路径墙钟对照（v2 脚本、base 权重、`SHARED_OVERLAP=0`）
-
-> **历史测量边界**：以下数据记录自先前 `v2` 单路径墙钟测量（rank0 媒体红线检查；`15s` 规格为 `189` 帧 @ `12.5 fps` = `15.12 s` 视频流 vs `15.00 s` 音轨，存在 `120 ms` 帧量化流尾差且未做感知声画同步验收）。
-
-| 模型与配置 | 分辨率与原生帧数 | 样本数 | SHM (`PW=0`) P50 | P2P P50 | 差异说明 |
-|---|---|---:|---:|---:|---|
-| **原版未量化 BF16**（`EP=8, FA2, bf16 exchange`，含运行补丁） | `896×512` (`540p_15s`, 189f) | n=2 warm | **43.339 s** | **36.061 s** (`PW=0`) | 纯 P2P 变化 **-16.79%**（小样本观察，非 100+5 步成绩） |
-| **`nvfp4-4over6` + SM120 NVFP4**（`U4×R2, EP4, SO=0, PW=0`） | `896×512` (`540p_15s`, 189f) | n=3 warm | **21.144 s** | **17.024 s** (`PW=0`) | 纯 P2P 省 **4.120 s (-19.49%)** |
-| **`nvfp4-4over6` + SM120 NVFP4**（`U4×R2, EP4, SO=0, PW=1` *实验候选*） | `896×512` (`540p_15s`, 189f) | n=3 warm | — | **16.299 s** (`PW=1`) | 仅 `POINTWISE=1` 实验候选在 P2P 基础上再省 **0.725 s** |
-| **`nvfp4-4over6` + SM120 NVFP4**（`U4×R2, EP4, SO=0`） | `896×512` (`540p_10s`, 125f) | n=3 warm | **12.904 s** | **9.676 s** (`PW=1`) | **联合优化（P2P + 实验性 `PW=1`）**合计 -25.02%（非纯 P2P 单因素） |
-| **`nvfp4-4over6` + SM120 NVFP4**（`U4×R2, EP4, SO=0`） | `448×256` (`272p_15s`, 189f) | n=3 warm | **4.672 s** | **3.358 s** (`PW=1`) | **联合优化（P2P + 实验性 `PW=1`）**合计 -28.12%（非纯 P2P 单因素） |

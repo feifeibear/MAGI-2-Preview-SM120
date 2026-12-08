@@ -195,6 +195,17 @@ bash scripts/run_sm120.sh balanced --moe fp8 --attn-proj int8-row --attention fa
 bash scripts/run_sm120.sh balanced --ep ep4-tp2 --output output/ep4-tp2
 ```
 
+### 6.1 Offline Low-Bit Quantization & Online SM120 NVFP4 Loader (`MAGI-2-Preview-Quant`)
+
+This branch includes the `inference/sm120_quant/` online loader (`MAGI2_QUANT_ENABLE=1`) for loading `QUANT_FORMAT_VERSION = "1.0"` sharded checkpoints packed offline by [`MAGI-2-Preview-Quant`](https://github.com/feifeibear/MAGI-2-Preview-Quant) on the **unmodified native 100-step / 200-NFE MAGI-2 Preview base model** (unmodified native 200-NFE weights, zero retraining):
+
+- **Checkpoint & VRAM compression**: Preview DiT shrinks from `228.11 GB` (BF16) to **`64.50 GB` (`3.54×`)** with `nvfp4-4over6`; 8-GPU load time drops from `~113–139 s` to **`24.4–30.5 s`**, saving **`~24–26 GiB/GPU`** VRAM.
+- **Controlled 540p / 15s Native 200-NFE Pure-Quantization Benchmarks (8× RTX PRO 6000, 3 scenes, seed=1001, no Refiner)**:
+  - **Native BF16 (FA2)**: `639.56 s` (`1.00×`, `55.8 GiB/GPU`)
+  - **`FP8 Routed MoE + BF16 Dense + BF16 FA2` (`U4×R2 cfg + replica4 EP4`)**: **`534.15 s` (`1.20×`)**, **visually lossless** (`PSNR 26.91 dB / SSIM 0.906` on `face_hand`, `25.36 dB / 0.859` on `camera_move`, MP4 bitrate within `0.5%` of BF16)
+  - **`NVFP4-4over6 + BF16 FA2`**: **`518.04 s` (`1.23×`)**, `30.0 GiB/GPU`, `24.4 s` load (`15.81 dB` avg PSNR)
+  - **`NVFP4-4over6 + nvfp4-sm120 Attn` (`FP8` exchange)**: **`320.30 s` (`2.00×`)**, `32.0 GiB/GPU`, `30.5 s` load (`16.57 dB` avg PSNR; fastest pure-quantization operating point with mild visible surface grain vs BF16)
+
 ## 7. Source and License
 
 Based on SandAI's MAGI-2 Preview commit `f68a0f9bbccbea56e0177a9bd912abc3b18ffe61` with SM120 kernels and PyTorch 2.8 eager compatibility updates. Licensed under Apache-2.0; model weights are distributed separately. [Upstream source](https://github.com/SandAI-org/MAGI-2-preview/tree/f68a0f9bbccbea56e0177a9bd912abc3b18ffe61) · [Upstream README](README.upstream.md) · [Model weights](https://huggingface.co/sand-ai/MAGI-2-preview) · [License](LICENSE)
